@@ -1,0 +1,173 @@
+export type PortalProvider = 'xtreams' | 'stalker' | 'playlists';
+export type PortalRailSection =
+    | 'all'
+    | 'downloads'
+    | 'favorites'
+    | 'groups'
+    | 'itv'
+    | 'library'
+    | 'live'
+    | 'recent'
+    | 'recently-added'
+    | 'radio'
+    | 'search'
+    | 'series'
+    | 'vod';
+
+export interface PortalRailLink {
+    icon: string;
+    tooltip: string;
+    /** Short text under the icon; the tooltip keeps the full wording. */
+    label?: string;
+    path: (string | number)[];
+    exact?: boolean;
+    section?: PortalRailSection;
+}
+
+interface BuildPortalRailLinksOptions {
+    provider: PortalProvider;
+    playlistId: string;
+    supportsDownloads: boolean;
+    workspace: boolean;
+}
+
+interface PortalRailLinkGroups {
+    primary: PortalRailLink[];
+    secondary: PortalRailLink[];
+}
+
+export function buildPortalRailLinks(
+    options: BuildPortalRailLinksOptions
+): PortalRailLinkGroups {
+    const { provider, playlistId, supportsDownloads, workspace } = options;
+    const root = workspace
+        ? ['/workspace', provider, playlistId]
+        : [`/${provider}`, playlistId];
+
+    if (provider === 'xtreams') {
+        const primary: PortalRailLink[] = [];
+        const secondary: PortalRailLink[] = [];
+
+        primary.push(
+            {
+                icon: 'live_tv',
+                tooltip: 'Live TV (this playlist)',
+                path: [...root, 'live'],
+                section: 'live',
+            },
+            {
+                icon: 'video_library',
+                tooltip: 'Series (this playlist)',
+                path: [...root, 'series'],
+                section: 'series',
+            },
+            {
+                icon: 'movie',
+                tooltip: 'Movies (this playlist)',
+                path: [...root, 'vod'],
+                section: 'vod',
+            }
+        );
+
+        secondary.push(
+            {
+                icon: 'new_releases',
+                tooltip: 'Recently added (this playlist)',
+                path: [...root, 'recently-added'],
+                section: 'recently-added',
+            },
+            {
+                icon: 'search',
+                tooltip: 'Search (this playlist)',
+                path: [...root, 'search'],
+                section: 'search',
+            }
+        );
+
+        if (supportsDownloads) {
+            secondary.push({
+                icon: 'download',
+                tooltip: 'Downloads (this playlist)',
+                path: [...root, 'downloads'],
+                section: 'downloads',
+            });
+        }
+
+        return { primary, secondary };
+    }
+
+    if (provider === 'stalker') {
+        const primary: PortalRailLink[] = [
+            {
+                icon: 'live_tv',
+                tooltip: 'Live TV (this playlist)',
+                path: [...root, 'itv'],
+                section: 'itv',
+            },
+            {
+                icon: 'video_library',
+                tooltip: 'Series (this playlist)',
+                path: [...root, 'series'],
+                section: 'series',
+            },
+            {
+                icon: 'movie',
+                tooltip: 'Movies (this playlist)',
+                path: [...root, 'vod'],
+                section: 'vod',
+            },
+            {
+                icon: 'radio',
+                tooltip: 'Radio (this playlist)',
+                path: [...root, 'radio'],
+                section: 'radio',
+            },
+        ];
+
+        const secondary: PortalRailLink[] = [
+            {
+                icon: 'search',
+                tooltip: 'Search (this playlist)',
+                path: [...root, 'search'],
+                section: 'search',
+            },
+        ];
+
+        if (supportsDownloads) {
+            secondary.push({
+                icon: 'download',
+                tooltip: 'Downloads (this playlist)',
+                path: [...root, 'downloads'],
+                section: 'downloads',
+            });
+        }
+
+        return { primary, secondary };
+    }
+
+    if (provider === 'playlists') {
+        const primary: PortalRailLink[] = [
+            {
+                icon: 'tv',
+                tooltip: 'All channels (this playlist)',
+                path: [...root, 'all'],
+                exact: true,
+                section: 'all',
+            },
+            {
+                icon: 'folder',
+                tooltip: 'Groups (this playlist)',
+                path: [...root, 'groups'],
+                exact: true,
+                section: 'groups',
+            },
+        ];
+
+        return {
+            primary,
+            secondary: [],
+        };
+    }
+
+    return { primary: [], secondary: [] };
+}
