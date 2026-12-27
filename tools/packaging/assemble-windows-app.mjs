@@ -24,4 +24,7 @@ copyFileSync(
     resolve('apps/web/src/assets/icons/favicon.ico'),
     join(target, 'mon-iptv.ico')
 );
+cpSync(resolve('licences'), join(target, 'resources', 'licences'), {
+    recursive: true,
+});
 console.log(`Ready: ${executable}`);

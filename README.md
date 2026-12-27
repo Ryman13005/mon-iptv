@@ -18,6 +18,14 @@ Lecteur IPTV gratuit pour Windows, en français, sans publicité.
 - Enregistrement du direct et téléchargement hors ligne
 - Favoris, récents, recherche, code parental
 
+## Télécharger
+
+[Dernière version pour Windows 64 bits](https://github.com/Ryman13005/mon-iptv/releases/latest) :
+téléchargez le zip, extrayez tout le dossier, puis ouvrez `Mon IPTV.exe`.
+
+L'app n'est pas signée : Windows peut afficher un avertissement ou la bloquer.
+Il n'y a pas de mise à jour automatique.
+
 ## Lancer le projet
 
 Il faut Node.js 24 et pnpm 10.33.0 (fourni par Corepack).
@@ -27,7 +35,8 @@ corepack pnpm install
 corepack pnpm run serve:backend
 ```
 
-Le moteur vidéo mpv n'est pas inclus dans ce dépôt. Il n'y a pas de mise à jour automatique.
+Le moteur vidéo mpv n'est pas inclus dans le code, seulement dans le zip.
+Ses licences et ses sources : [licences](licences/LECTEUR-VIDEO.md).
 
 ## Crédits et licence
 
