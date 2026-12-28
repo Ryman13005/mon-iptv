@@ -25,7 +25,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import {
-    foldSearchText,
+    createSearchTextMatcher,
     Channel,
     EpgProgram,
     epgProviderClockMs,
@@ -181,11 +181,7 @@ export class AllChannelsViewComponent {
                     return;
                 }
                 appliedReveal = request.sequence;
-                scrollChannelViewportToIndex(
-                    viewport,
-                    index,
-                    this.itemSize()
-                );
+                scrollChannelViewportToIndex(viewport, index, this.itemSize());
                 this.revealRequest.set(null);
             });
             onCleanup(() => cancelAnimationFrame(frame));
@@ -205,12 +201,10 @@ export class AllChannelsViewComponent {
      * reference when there is no search term, so large lists avoid cloning.
      */
     readonly filteredChannels = computed(() => {
-        const term = foldSearchText(this.searchTerm().trim());
+        const matches = createSearchTextMatcher(this.searchTerm());
         const channels = this.channels();
-        const filteredChannels = term
-            ? channels.filter((ch) =>
-                  foldSearchText(ch.name ?? '').includes(term)
-              )
+        const filteredChannels = matches
+            ? channels.filter((ch) => matches(ch.name))
             : channels;
 
         return sortPlaylistChannelItems(

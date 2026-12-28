@@ -184,14 +184,17 @@ export function withSelection() {
                         : filtered;
                 }
 
-                if (!categoryId) {
+                // A channel search covers the whole source: a provider spreads
+                // one channel over many categories, so searching only the
+                // open one looks as if channels were missing.
+                if (!categoryId || searchTerm.trim()) {
                     return filterBySearchTerm(sortedContent(), searchTerm);
                 }
 
                 const filtered = getVisibleContentForType(categoryType).filter(
                     (item) => Number(item.category_id) === categoryId
                 );
-                return filterBySearchTerm(filtered, searchTerm);
+                return filtered;
             });
 
             const watchFilteredContent = computed(() => {

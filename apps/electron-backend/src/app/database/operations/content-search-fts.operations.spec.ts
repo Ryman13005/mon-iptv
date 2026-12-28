@@ -22,7 +22,11 @@ jest.mock('drizzle-orm', () => ({
     and: jest.fn((...conditions: unknown[]) => ({ kind: 'and', conditions })),
     asc: jest.fn(),
     desc: jest.fn(),
-    eq: jest.fn((left: unknown, right: unknown) => ({ kind: 'eq', left, right })),
+    eq: jest.fn((left: unknown, right: unknown) => ({
+        kind: 'eq',
+        left,
+        right,
+    })),
     inArray: jest.fn((left: unknown, values: unknown[]) => ({
         kind: 'inArray',
         left,
@@ -53,7 +57,9 @@ function makeCandidate(id: number, title: string) {
 
 function createScanSelectMock(rows: ReturnType<typeof makeCandidate>[]) {
     const limit = jest.fn().mockResolvedValue(rows);
-    const where = jest.fn().mockReturnValue({ limit });
+    const where = jest
+        .fn()
+        .mockReturnValue({ limit, orderBy: () => ({ limit }) });
     const innerJoin = jest.fn().mockReturnValue({ where });
     const from = jest.fn().mockReturnValue({ innerJoin });
     return jest.fn().mockReturnValue({ from });

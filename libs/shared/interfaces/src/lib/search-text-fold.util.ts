@@ -33,3 +33,82 @@ export function foldSearchText(value: string): string {
         ? lowered.normalize('NFC').replace(COMBINING_MARKS_REGEXP, '')
         : lowered;
 }
+
+/**
+ * Small capitals providers use for quality tags ("ʜᴅ"). Unlike superscripts
+ * ("ᴴᴰ") Unicode gives them no compatibility decomposition, so NFKD alone
+ * leaves them unreadable for a search.
+ */
+const SMALL_CAPITALS: Readonly<Record<string, string>> = {
+    ᴀ: 'a',
+    ʙ: 'b',
+    ᴄ: 'c',
+    ᴅ: 'd',
+    ᴇ: 'e',
+    ꜰ: 'f',
+    ɢ: 'g',
+    ʜ: 'h',
+    ɪ: 'i',
+    ᴊ: 'j',
+    ᴋ: 'k',
+    ʟ: 'l',
+    ᴍ: 'm',
+    ɴ: 'n',
+    ᴏ: 'o',
+    ᴘ: 'p',
+    ʀ: 'r',
+    ꜱ: 's',
+    ᴛ: 't',
+    ᴜ: 'u',
+    ᴠ: 'v',
+    ᴡ: 'w',
+    ʏ: 'y',
+    ᴢ: 'z',
+};
+const SMALL_CAPITALS_REGEXP = new RegExp(
+    `[${Object.keys(SMALL_CAPITALS).join('')}]`,
+    'gu'
+);
+
+export function replaceSmallCapitals(value: string): string {
+    return value.replace(
+        SMALL_CAPITALS_REGEXP,
+        (letter) => SMALL_CAPITALS[letter]
+    );
+}
+
+/** Accent-blind fold that also reads superscript and small-capital letters. */
+function foldForMatching(value: string): string {
+    const lowered = value.toLowerCase();
+
+    return NON_PRINTABLE_ASCII_REGEXP.test(lowered)
+        ? replaceSmallCapitals(lowered)
+              .normalize('NFKD')
+              .replace(COMBINING_MARKS_REGEXP, '')
+              .toLowerCase()
+        : lowered;
+}
+
+/**
+ * Word-based filter for channel and catalog lists: every word of the term has
+ * to appear in the text, whatever separates them. "canal + foot" therefore
+ * finds "CANAL+ FOOT", "CANAL+FOOT" and "CANAL FOOT HD", which a plain
+ * substring test misses. Returns null for a blank term (nothing to filter).
+ */
+export function createSearchTextMatcher(
+    term: string | null | undefined
+): ((value: string | null | undefined) => boolean) | null {
+    const folded = foldForMatching((term ?? '').trim());
+    if (!folded) {
+        return null;
+    }
+
+    const words = folded.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    // A term made of punctuation only ("+") keeps its literal meaning.
+    const needles = words.length > 0 ? [...new Set(words)] : [folded];
+
+    return (value) => {
+        const text = foldForMatching(value ?? '');
+        return needles.every((needle) => text.includes(needle));
+    };
+}

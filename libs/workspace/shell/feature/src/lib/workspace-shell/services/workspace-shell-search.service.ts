@@ -45,7 +45,9 @@ export class WorkspaceShellSearchService {
     private readonly canLaunchGlobalSearch = computed(
         () =>
             this.runtime.isElectron &&
-            this.routeState.playlists().some(isWorkspaceGlobalSearchablePlaylist)
+            this.routeState
+                .playlists()
+                .some(isWorkspaceGlobalSearchablePlaylist)
     );
 
     readonly searchQuery = this.searchSync.searchQuery;
@@ -155,10 +157,13 @@ export class WorkspaceShellSearchService {
                 context,
                 section,
                 translate: (key, params) => this.translateText(key, params),
-                // No selected category means the grid lists every item.
-                xtreamCategory: this.xtreamStore.selectedCategoryId()
-                    ? this.xtreamStore.getSelectedCategory()
-                    : { name: this.translateText('PORTALS.ALL_ITEMS') },
+                // No selected category means the grid lists every item; a
+                // channel search spans every category too.
+                xtreamCategory:
+                    this.xtreamStore.selectedCategoryId() &&
+                    !(section === 'live' && appliedQuery.length > 0)
+                        ? this.xtreamStore.getSelectedCategory()
+                        : { name: this.translateText('PORTALS.ALL_ITEMS') },
                 // This computed reads the language tick, so the every-item
                 // genre is translated in the current language.
                 stalkerCategoryName: stalkerCategoryLabelText(

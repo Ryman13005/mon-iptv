@@ -131,10 +131,17 @@ export async function deleteXtreamCacheRows(
 export function rankSearchCandidates<
     TCandidate extends { title: string | null },
 >(candidates: TCandidate[], searchTerm: string): TCandidate[] {
+    // Array sort is stable: equal scores keep the query's order, which lists
+    // channels first.
     return candidates
+        .map((item) => ({
+            item,
+            score: scoreSearchTextMatch(item.title ?? '', searchTerm),
+        }))
         .filter(
-            (item) =>
-                scoreSearchTextMatch(item.title ?? '', searchTerm) !== null
+            (entry): entry is { item: TCandidate; score: number } =>
+                entry.score !== null
         )
-        .slice(0, 50);
+        .sort((first, second) => first.score - second.score)
+        .map((entry) => entry.item);
 }

@@ -14,7 +14,7 @@ import {
 import { CollectionItemActionsComponent } from '../collection-item-actions/collection-item-actions.component';
 import { ContentCardComponent } from '../content-card/content-card.component';
 import {
-    foldSearchText,
+    createSearchTextMatcher,
     isCatalogUnavailable,
 } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
@@ -72,23 +72,19 @@ export class UnifiedGridTabComponent implements OnInit {
         this.enableLists() ? this.listsView : null
     );
 
-    private readonly normalizedSearchTerm = computed(() =>
-        foldSearchText(this.searchTerm().trim())
+    private readonly searchMatcher = computed(() =>
+        createSearchTextMatcher(this.searchTerm())
     );
     /**
      * Search results are identified by the name the user typed, so a
      * filtered grid keeps its titles even under the posters-only wall.
      */
-    readonly hasActiveSearch = computed(
-        () => this.normalizedSearchTerm().length > 0
-    );
+    readonly hasActiveSearch = computed(() => this.searchMatcher() !== null);
 
     readonly filteredItems = computed(() => {
-        const term = this.normalizedSearchTerm();
+        const matches = this.searchMatcher();
         const all = this.lists()?.visibleItems() ?? this.items();
-        return term
-            ? all.filter((i) => foldSearchText(i.name).includes(term))
-            : all;
+        return matches ? all.filter((i) => matches(i.name)) : all;
     });
 
     readonly isUnavailable = isCatalogUnavailable;

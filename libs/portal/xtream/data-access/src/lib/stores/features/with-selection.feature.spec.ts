@@ -350,12 +350,17 @@ describe('withSelection', () => {
         ).toEqual(['Stargate SG-1']);
     });
 
-    it('keeps live category route search scoped to the selected category', () => {
+    it('searches live channels across categories even when one is selected', () => {
         store.setSelectedContentType('live');
         store.setSelectedCategory(50);
 
         store.setCategorySearchTerm('world');
 
+        expect(
+            store.selectItemsFromSelectedCategory().map((item) => item.title)
+        ).toEqual(['World News', 'World Sports']);
+
+        store.setCategorySearchTerm('');
         expect(
             store.selectItemsFromSelectedCategory().map((item) => item.title)
         ).toEqual(['World News']);

@@ -17,7 +17,7 @@ import {
     sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { foldSearchText } from '@iptvnator/shared/interfaces';
+import { createSearchTextMatcher } from '@iptvnator/shared/interfaces';
 
 export interface XtreamLiveChannelItem {
     readonly id?: string | number;
@@ -122,17 +122,15 @@ export class XtreamLiveChannelNavigationService {
         return playing?.owner === this.owner() ? playing.item : null;
     });
     readonly displayedChannels = computed(() => {
-        const term = foldSearchText(this.query().trim());
+        const matches = createSearchTextMatcher(this.query());
         const channels = sortPortalChannelItems(
             this.store.selectItemsFromSelectedCategory() as XtreamLiveChannelItem[],
             this.sortMode(),
             (item) => item.title ?? item.name
         );
-        return term
+        return matches
             ? channels.filter((item) =>
-                  foldSearchText(
-                      `${item.title ?? ''} ${item.name ?? ''}`
-                  ).includes(term)
+                  matches(`${item.title ?? ''} ${item.name ?? ''}`)
               )
             : channels;
     });

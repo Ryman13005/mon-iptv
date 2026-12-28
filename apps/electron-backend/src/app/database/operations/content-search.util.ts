@@ -6,8 +6,29 @@
  * helpers live in `content.operations.ts`.
  */
 
+import { replaceSmallCapitals } from '@iptvnator/shared/interfaces';
+
 /** Minimum length the trigram FTS index can match (trigram = 3 chars). */
 const MIN_COMPOUND_WORD_LENGTH = 3;
+
+/**
+ * Decorated spellings providers use for quality tags ("CANAL+ FOOT ᵁᴴᴰ").
+ * SQL matches the stored characters, so each spelling has to be listed.
+ */
+const DECORATED_TAG_SPELLINGS = new Map<string, readonly string[]>([
+    ['sd', ['ˢᴰ', 'ꜱᴅ']],
+    ['hd', ['ᴴᴰ', 'ʜᴅ']],
+    ['fhd', ['ᶠᴴᴰ', 'ꜰʜᴅ']],
+    ['uhd', ['ᵁᴴᴰ', 'ᴜʜᴅ']],
+    ['4k', ['⁴ᴷ', '4ᴷ']],
+    ['1080p', ['¹⁰⁸⁰ᵖ']],
+    ['raw', ['ᴿᴬᵂ', 'ʀᴀᴡ']],
+    ['premium', ['ᴾᴿᴱᴹᴵᵁᴹ', 'ᴘʀᴇᴍɪᴜᴍ']],
+]);
+
+function getDecoratedSpellings(token: string): readonly string[] {
+    return DECORATED_TAG_SPELLINGS.get(token.toLowerCase()) ?? [];
+}
 
 const WORD_EDGE_PUNCTUATION_REGEXP = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 const INNER_PUNCTUATION_REGEXP = /[^\p{L}\p{N}]/u;
@@ -61,7 +82,7 @@ function getCaseVariants(value: string): string[] {
 // locale-invariantly. Issue #609: "İnş" and "inş" returned different results.
 export function normalizeSearchMatchText(value: unknown): string {
     return typeof value === 'string'
-        ? value
+        ? replaceSmallCapitals(value)
               .normalize('NFKD')
               .replace(/[\u0300-\u036f]/g, '')
               .toLowerCase()
@@ -134,6 +155,9 @@ export function buildLikePatterns(
         for (const variant of getCaseVariants(trimmedValue)) {
             variants.add(variant);
         }
+        for (const spelling of getDecoratedSpellings(trimmedValue)) {
+            variants.add(spelling);
+        }
     }
 
     return [...variants].map((value) => {
@@ -165,6 +189,7 @@ export function buildContentTitleFtsMatchQuery(searchTerm: string): string {
         .map((tokens) => {
             const quotedTokens = tokens
                 .filter((token) => token.length >= 3)
+                .flatMap((token) => [token, ...getDecoratedSpellings(token)])
                 .map((token) => `"${token.replace(/"/g, '""')}"`);
 
             if (quotedTokens.length <= 1) {

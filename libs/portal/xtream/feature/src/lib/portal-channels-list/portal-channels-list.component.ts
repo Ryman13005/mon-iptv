@@ -40,7 +40,7 @@ import {
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import { FavoriteFolderDialogs } from '@iptvnator/portal/shared/ui';
 import {
-    foldSearchText,
+    createSearchTextMatcher,
     buildXtreamEpgMappingKey,
     EpgItem,
     EpgProgram,
@@ -193,17 +193,15 @@ export class PortalChannelsListComponent implements OnDestroy {
         );
     });
     readonly filteredChannels = computed(() => {
-        const term = foldSearchText(this.searchTermInput().trim());
+        const matches = createSearchTextMatcher(this.searchTermInput());
         const channels = this.sortedChannels();
 
-        if (!term) {
+        if (!matches) {
             return channels;
         }
 
         return channels.filter((item) =>
-            foldSearchText(`${item.title ?? ''} ${item.name ?? ''}`).includes(
-                term
-            )
+            matches(`${item.title ?? ''} ${item.name ?? ''}`)
         );
     });
 

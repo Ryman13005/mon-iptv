@@ -5,7 +5,7 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
 
 function createSearchDb(query: Promise<unknown[]>) {
     const limit = jest.fn(() => query);
-    const where = jest.fn(() => ({ limit }));
+    const where = jest.fn(() => ({ limit, orderBy: () => ({ limit }) }));
     const innerJoin = jest.fn(() => ({ where }));
     const from = jest.fn(() => ({ innerJoin }));
     const select = jest.fn(() => ({ from }));

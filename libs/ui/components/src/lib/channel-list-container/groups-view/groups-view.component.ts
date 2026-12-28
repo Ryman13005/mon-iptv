@@ -32,7 +32,7 @@ import {
     SettingsStore,
 } from '@iptvnator/services';
 import {
-    foldSearchText,
+    createSearchTextMatcher,
     Channel,
     EpgProgram,
     epgProviderClockMs,
@@ -392,11 +392,7 @@ export class GroupsViewComponent {
                     return;
                 }
                 appliedReveal = request.sequence;
-                scrollChannelViewportToIndex(
-                    viewport,
-                    index,
-                    this.itemSize()
-                );
+                scrollChannelViewportToIndex(viewport, index, this.itemSize());
                 this.revealRequest.set(null);
             });
             onCleanup(() => cancelAnimationFrame(frame));
@@ -432,10 +428,10 @@ export class GroupsViewComponent {
     });
 
     readonly workspaceFilteredGroups = computed<FilteredGroupView[]>(() => {
-        const term = foldSearchText(this.searchTerm().trim());
+        const matches = createSearchTextMatcher(this.searchTerm());
         const groups = this.visibleGroups();
 
-        if (!term) {
+        if (!matches) {
             return groups.map((group) => ({
                 channels: group.channels,
                 count: group.count,
@@ -445,12 +441,10 @@ export class GroupsViewComponent {
         }
 
         return groups.reduce<FilteredGroupView[]>((acc, group) => {
-            const titleMatches = foldSearchText(group.key).includes(term);
+            const titleMatches = matches(group.key);
             const channels = titleMatches
                 ? group.channels
-                : group.channels.filter((channel) =>
-                      foldSearchText(`${channel.name ?? ''}`).includes(term)
-                  );
+                : group.channels.filter((channel) => matches(channel.name));
 
             if (channels.length === 0) {
                 return acc;
@@ -467,16 +461,14 @@ export class GroupsViewComponent {
     });
 
     readonly filteredGroups = computed<FilteredGroupView[]>(() => {
-        const term = foldSearchText(this.localGroupSearchTerm().trim());
+        const matches = createSearchTextMatcher(this.localGroupSearchTerm());
         const groups = this.workspaceFilteredGroups();
 
-        if (!term) {
+        if (!matches) {
             return groups;
         }
 
-        return groups.filter((group) =>
-            foldSearchText(group.key).includes(term)
-        );
+        return groups.filter((group) => matches(group.key));
     });
 
     readonly hasAnyGroups = computed(() => this.allGroups().length > 0);

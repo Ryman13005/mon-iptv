@@ -1,4 +1,7 @@
-import { foldSearchText } from './search-text-fold.util';
+import {
+    createSearchTextMatcher,
+    foldSearchText,
+} from './search-text-fold.util';
 
 describe('foldSearchText', () => {
     it('folds the Turkish dotted capital I onto a plain lower-case i (issue #609)', () => {
@@ -54,5 +57,46 @@ describe('foldSearchText', () => {
         // fold it either).
         expect(foldSearchText('Işık')).toBe('işık');
         expect(foldSearchText('ışık')).toBe('ışık');
+    });
+});
+
+describe('createSearchTextMatcher', () => {
+    const titles = [
+        '|FR| CANAL+FOOT',
+        '|FR| CANAL+ FOOT ᵁᴴᴰ',
+        '|FR| CANAL FOOT ᴴᴰ',
+        'C+ RÉU| CANAL+ FOOT HD',
+        '|FR| CANAL+ SPORT ʜᴅ',
+        '|FR| EUROSPORT 1',
+    ];
+    const search = (term: string) => {
+        const matches = createSearchTextMatcher(term);
+        return matches ? titles.filter(matches) : titles;
+    };
+
+    it.each(['Canal + foot', 'canal+foot', 'CANAL FOOT', 'foot canal +'])(
+        'finds every spelling of a channel for "%s"',
+        (term) => {
+            expect(search(term)).toEqual(titles.slice(0, 4));
+        }
+    );
+
+    it('reads superscript and small-capital quality tags', () => {
+        expect(search('canal foot uhd')).toEqual([titles[1]]);
+        expect(search('canal sport hd')).toEqual([titles[4]]);
+    });
+
+    it('ignores accents', () => {
+        expect(search('reu foot')).toEqual([titles[3]]);
+    });
+
+    it('keeps a punctuation-only term literal and skips a blank one', () => {
+        expect(search('+')).toHaveLength(4);
+        expect(createSearchTextMatcher('  ')).toBeNull();
+        expect(createSearchTextMatcher(null)).toBeNull();
+    });
+
+    it('tolerates a missing title', () => {
+        expect(createSearchTextMatcher('foot')?.(undefined)).toBe(false);
     });
 });

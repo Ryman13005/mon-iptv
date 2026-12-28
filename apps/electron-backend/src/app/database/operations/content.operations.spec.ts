@@ -60,7 +60,9 @@ import {
 
 function createDbMock(result: unknown[] = []) {
     const limit = jest.fn().mockResolvedValue(result);
-    const where = jest.fn().mockReturnValue({ limit });
+    const where = jest
+        .fn()
+        .mockReturnValue({ limit, orderBy: () => ({ limit }) });
     const innerJoin = jest.fn().mockReturnValue({ where });
     const from = jest.fn().mockReturnValue({ innerJoin });
     const select = jest.fn().mockReturnValue({ from });
@@ -882,7 +884,9 @@ describe('content.operations', () => {
                 makeRow(1, 'US: A&E'),
                 makeRow(2, 'Casa e Villa'),
             ]);
-        const where = jest.fn().mockReturnValue({ limit });
+        const where = jest
+            .fn()
+            .mockReturnValue({ limit, orderBy: () => ({ limit }) });
         const innerJoin = jest.fn().mockReturnValue({ where });
         const from = jest.fn().mockReturnValue({ innerJoin });
         const select = jest.fn().mockReturnValue({ from });
@@ -992,7 +996,9 @@ describe('content.operations', () => {
 
     it('requires every word of a multi-token compound term in per-playlist SQL conditions', async () => {
         const limit = jest.fn().mockResolvedValue([]);
-        const where = jest.fn().mockReturnValue({ limit });
+        const where = jest
+            .fn()
+            .mockReturnValue({ limit, orderBy: () => ({ limit }) });
         const innerJoin = jest.fn().mockReturnValue({ where });
         const from = jest.fn().mockReturnValue({ innerJoin });
         const select = jest.fn().mockReturnValue({ from });

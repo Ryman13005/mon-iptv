@@ -18,7 +18,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
 import {
-    foldSearchText,
+    createSearchTextMatcher,
     Channel,
     EpgProgram,
     epgProviderClockMs,
@@ -94,16 +94,14 @@ export class RecentViewComponent {
 
     readonly filteredRecentItems = computed(() => {
         const recentItems = this.recentItems();
-        const term = foldSearchText(this.searchTerm().trim());
+        const matches = createSearchTextMatcher(this.searchTerm());
 
-        if (!term) {
+        if (!matches) {
             return recentItems;
         }
 
         return recentItems.filter(({ channel }) =>
-            foldSearchText(
-                `${channel.name ?? ''} ${channel.group?.title ?? ''}`
-            ).includes(term)
+            matches(`${channel.name ?? ''} ${channel.group?.title ?? ''}`)
         );
     });
 

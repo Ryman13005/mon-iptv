@@ -1,4 +1,7 @@
-import { foldSearchText, XtreamCategory } from '@iptvnator/shared/interfaces';
+import {
+    createSearchTextMatcher,
+    XtreamCategory,
+} from '@iptvnator/shared/interfaces';
 
 type StandardCollectionBucket = 'all' | 'movie' | 'live' | 'series';
 
@@ -12,7 +15,9 @@ interface BuildStandardCollectionCategoriesOptions {
 interface FilterCollectionBucketOptions<T> {
     selectedCategoryId: string | null | undefined;
     allItems: readonly T[] | null | undefined;
-    buckets: Partial<Record<'movie' | 'live' | 'series', readonly T[] | null | undefined>>;
+    buckets: Partial<
+        Record<'movie' | 'live' | 'series', readonly T[] | null | undefined>
+    >;
     searchTerm?: string | null | undefined;
     liveCategoryId?: string;
     textOf: (item: T) => string;
@@ -78,19 +83,17 @@ export function filterCollectionBucket<T>(
     } = options;
     const baseItems =
         selectedCategoryId === 'movie'
-            ? buckets.movie ?? []
+            ? (buckets.movie ?? [])
             : selectedCategoryId === liveCategoryId
-              ? buckets.live ?? []
+              ? (buckets.live ?? [])
               : selectedCategoryId === 'series'
-                ? buckets.series ?? []
-                : allItems ?? [];
-    const normalizedTerm = foldSearchText((searchTerm ?? '').trim());
+                ? (buckets.series ?? [])
+                : (allItems ?? []);
+    const matches = createSearchTextMatcher(searchTerm);
 
-    if (!normalizedTerm) {
+    if (!matches) {
         return [...baseItems];
     }
 
-    return baseItems.filter((item) =>
-        foldSearchText(String(textOf(item))).includes(normalizedTerm)
-    );
+    return baseItems.filter((item) => matches(String(textOf(item))));
 }

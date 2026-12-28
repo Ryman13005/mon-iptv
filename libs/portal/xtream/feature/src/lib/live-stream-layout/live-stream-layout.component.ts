@@ -494,7 +494,8 @@ export class LiveStreamLayoutComponent
 
     readonly selectedCategoryInfo = computed(() => {
         const categoryId = this.selectedCategoryId();
-        if (!categoryId) return null;
+        // Search results come from every category, not the selected one.
+        if (!categoryId || this.workspaceSearchTerm()) return null;
 
         const categories = this.categories();
         // Provider categories carry string ids ("101") while the selection

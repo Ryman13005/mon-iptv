@@ -25,7 +25,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import {
-    foldSearchText,
+    createSearchTextMatcher,
     Channel,
     EpgProgram,
     epgProviderClockMs,
@@ -130,16 +130,14 @@ export class FavoritesViewComponent {
 
     readonly filteredFavorites = computed(() => {
         const favorites = this.favorites();
-        const term = foldSearchText(this.searchTerm().trim());
+        const matches = createSearchTextMatcher(this.searchTerm());
 
-        if (!term) {
+        if (!matches) {
             return favorites;
         }
 
         return favorites.filter((channel) =>
-            foldSearchText(
-                `${channel.name ?? ''} ${channel.group?.title ?? ''}`
-            ).includes(term)
+            matches(`${channel.name ?? ''} ${channel.group?.title ?? ''}`)
         );
     });
 

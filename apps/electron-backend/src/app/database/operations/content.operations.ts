@@ -3,7 +3,17 @@ import { setAppState } from './playlist.operations';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 export { getContentByXtreamId } from './content-identity-lookup';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import {
+    and,
+    asc,
+    desc,
+    eq,
+    inArray,
+    or,
+    sql,
+    type SQL,
+    type SQLWrapper,
+} from 'drizzle-orm';
 import { CONTENT_TITLE_FTS_MIGRATION_KEY } from '@iptvnator/shared/database/content-title-fts';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
@@ -63,6 +73,8 @@ export { scoreSearchTextMatch } from './content-search.util';
 const DEFAULT_GLOBAL_SEARCH_LIMIT = 50;
 const MAX_GLOBAL_SEARCH_LIMIT = 500;
 const MAX_GLOBAL_SEARCH_CANDIDATE_LIMIT = 5000;
+/** The results page renders in chunks, so this only bounds the payload. */
+const PLAYLIST_SEARCH_LIMIT = 3000;
 
 interface NormalizedGlobalSearchPagination {
     limit: number;
@@ -1010,6 +1022,11 @@ function buildShortTokenResidualTitleSql(searchTerm: string): SQL[] {
         );
 }
 
+/** Channels stay ahead of same-named films, which are far more numerous. */
+function liveChannelsFirst(type: SQLWrapper): SQL {
+    return sql`CASE WHEN ${type} = 'live' THEN 0 ELSE 1 END`;
+}
+
 function isPlaylistFtsSearchEnabled(): boolean {
     return process.env['IPTVNATOR_DISABLE_PLAYLIST_FTS_SEARCH'] !== '1';
 }
@@ -1063,7 +1080,7 @@ async function selectPlaylistSearchCandidatesWithFts(
         }
         ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
         ${unlockedCategorySql()}
-        ORDER BY rank, c.title
+        ORDER BY ${liveChannelsFirst(sql`c.type`)}, rank, c.title
         LIMIT ${candidateLimit}
     `)) as Array<{
         id: number;
@@ -1120,7 +1137,8 @@ export async function searchContent(
                 eq(schema.content.categoryId, schema.categories.id)
             )
             .where(and(...conditions))
-            .limit(200);
+            .orderBy(liveChannelsFirst(schema.content.type))
+            .limit(PLAYLIST_SEARCH_LIMIT);
     };
 
     const runQuery = async () => {
@@ -1137,7 +1155,7 @@ export async function searchContent(
                         buildContentTitleFtsMatchQuery(searchTerm),
                         types,
                         excludeHidden,
-                        200,
+                        PLAYLIST_SEARCH_LIMIT,
                         buildShortTokenResidualTitleSql(searchTerm)
                     );
                 }

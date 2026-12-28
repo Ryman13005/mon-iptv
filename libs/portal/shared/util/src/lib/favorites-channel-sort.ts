@@ -1,4 +1,4 @@
-import { foldSearchText } from '@iptvnator/shared/interfaces';
+import { createSearchTextMatcher } from '@iptvnator/shared/interfaces';
 
 const FAVORITES_SORT_COLLATOR = new Intl.Collator(undefined, {
     numeric: true,
@@ -6,16 +6,12 @@ const FAVORITES_SORT_COLLATOR = new Intl.Collator(undefined, {
 });
 
 export type FavoritesChannelSortMode =
-    | 'custom'
-    | 'name-asc'
-    | 'name-desc'
-    | 'date-desc';
+    'custom' | 'name-asc' | 'name-desc' | 'date-desc';
 
 export const DEFAULT_FAVORITES_CHANNEL_SORT_MODE: FavoritesChannelSortMode =
     'custom';
 
-export const FAVORITES_CHANNEL_SORT_STORAGE_KEY =
-    'favorites-channel-sort-mode';
+export const FAVORITES_CHANNEL_SORT_STORAGE_KEY = 'favorites-channel-sort-mode';
 
 export function isFavoritesChannelSortMode(
     value: unknown
@@ -74,11 +70,9 @@ export function deriveVisibleFavoriteChannels<T>(
         getAddedAt?: (item: T) => string | null | undefined;
     }
 ): readonly T[] {
-    const term = foldSearchText(options.searchTerm.trim());
-    const filtered = term
-        ? channels.filter((channel) =>
-              foldSearchText(options.getName(channel) ?? '').includes(term)
-          )
+    const matches = createSearchTextMatcher(options.searchTerm);
+    const filtered = matches
+        ? channels.filter((channel) => matches(options.getName(channel)))
         : channels;
 
     if (options.sortMode === null) {

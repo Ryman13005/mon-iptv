@@ -1,4 +1,4 @@
-import { foldSearchText } from '@iptvnator/shared/interfaces';
+import { createSearchTextMatcher } from '@iptvnator/shared/interfaces';
 import { ContentType } from '../../xtream-state';
 import {
     XtreamCategorySortMode,
@@ -116,15 +116,14 @@ export const filterBySearchTerm = (
     items: XtreamSelectionItem[],
     searchTerm: string
 ): XtreamSelectionItem[] => {
-    const normalized = foldSearchText(searchTerm.trim());
-    if (!normalized) {
+    const matches = createSearchTextMatcher(searchTerm);
+    if (!matches) {
         return items;
     }
 
-    return items.filter((item) => {
-        const title = (item.title ?? item.name ?? '').toString();
-        return foldSearchText(title).includes(normalized);
-    });
+    return items.filter((item) =>
+        matches((item.title ?? item.name ?? '').toString())
+    );
 };
 
 export const buildCountMap = (
