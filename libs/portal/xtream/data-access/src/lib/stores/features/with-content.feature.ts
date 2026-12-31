@@ -1,4 +1,5 @@
 import { computed, inject, Injector } from '@angular/core';
+import { takeNextImportType } from './take-next-import-type.util';
 import {
     patchState,
     signalStoreFeature,
@@ -1306,9 +1307,15 @@ export function withContent() {
                     };
 
                     try {
-                        for (const type of importTypes) {
+                        const pendingTypes = importTypes.filter(isEnabled);
+                        while (pendingTypes.length > 0) {
                             throwIfImportCancelled(options?.importSessionId);
-                            if (!isEnabled(type)) continue;
+                            // Asked again for each type: the user may have
+                            // opened another section meanwhile.
+                            const type = takeNextImportType(
+                                pendingTypes,
+                                getPortalStore().selectedContentType?.()
+                            );
                             setActiveImportProgress(type);
                             const operationId =
                                 databaseService.createOperationId(

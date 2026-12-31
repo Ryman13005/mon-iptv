@@ -48,7 +48,7 @@ describe('catalog selection runtime compatibility', () => {
                         xtreamContentTypes: selected,
                     },
                     portalStatus: 'active' as const,
-                    selectedContentType: 'vod' as const,
+                    selectedContentType: 'live' as const,
                 }),
                 withMethods(() => ({
                     checkPortalStatus: async () => 'active' as const,

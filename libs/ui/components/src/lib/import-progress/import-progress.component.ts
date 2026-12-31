@@ -19,6 +19,8 @@ export interface ImportProgressView {
     total: number;
     canCancel?: boolean;
     cancelling?: boolean;
+    /** Replaces the "stop syncing" wording when nothing is synced. */
+    cancelLabelKey?: string;
 }
 
 /** Shared scanning presentation for workspace imports and edit-time catalog refreshes. */

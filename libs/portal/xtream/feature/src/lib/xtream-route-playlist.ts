@@ -1,3 +1,4 @@
+import { untracked } from '@angular/core';
 import type { PortalRailSection } from '@iptvnator/portal/shared/util';
 import type { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -131,6 +132,29 @@ export function getXtreamRouteTarget(url: string): {
         playlistId: match?.[1] ?? null,
         section: (match?.[2] as PortalRailSection | undefined) ?? null,
     };
+}
+
+/**
+ * The routed section while its playlist is still loading. A route sync awaits
+ * the whole catalog, but pages open as soon as their own type is loaded, so a
+ * section opened meanwhile has to be selected at once: the page renders the
+ * selected type, and the loader takes it next.
+ */
+export function getLoadingSection(
+    router: { readonly url: string },
+    store: {
+        playlistId(): string | null;
+        activeImportSessionId(): string | null;
+    }
+): PortalRailSection | null {
+    const { playlistId, section } = getXtreamRouteTarget(router.url);
+    const isLoading = untracked(
+        () =>
+            playlistId !== null &&
+            playlistId === store.playlistId() &&
+            store.activeImportSessionId() !== null
+    );
+    return isLoading ? section : null;
 }
 
 export function getRoutePath(url: string): string {

@@ -28,6 +28,7 @@ import {
 import { SourceActivityService } from '@iptvnator/services';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 import {
+    getLoadingSection,
     getRoutePath,
     getXtreamRouteCategoryId,
     getXtreamRouteTarget,
@@ -180,6 +181,8 @@ export class XtreamWorkspaceRouteSession {
         this.holdRoutedSource();
         if (this.syncInFlight) {
             this.syncPending = true;
+            const section = getLoadingSection(this.router, this.xtreamStore);
+            untracked(() => this.syncRouteState(section));
             return;
         }
 

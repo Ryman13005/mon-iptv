@@ -1196,6 +1196,7 @@ describe('withContent import state', () => {
     });
 
     it('hydrates cached content on retry when status remains unavailable', async () => {
+        store.openSection('vod');
         checkPortalStatusMock.mockResolvedValue('unavailable');
         dataSource.hasCategories.mockResolvedValueOnce(true);
         dataSource.hasContent.mockResolvedValueOnce(true);

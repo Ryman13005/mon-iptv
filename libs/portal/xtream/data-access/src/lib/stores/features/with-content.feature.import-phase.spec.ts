@@ -204,6 +204,43 @@ describe('withContent loading-cached phase', () => {
         );
     });
 
+    it('publishes the open section first, then follows the user to the next one', async () => {
+        const gates = {
+            live: createDeferred<unknown[]>(),
+            movie: createDeferred<unknown[]>(),
+            series: createDeferred<unknown[]>(),
+        };
+        const requested: ContentType[] = [];
+        dataSource.getContent.mockImplementation(
+            (_playlistId: string, _credentials: unknown, type: ContentType) => {
+                requested.push(type);
+                return gates[type].promise;
+            }
+        );
+
+        store.openSection('vod');
+        const initialization = store.initializeContent();
+        await waitForCondition(() => requested.length === 1);
+        expect(requested).toEqual(['movie']);
+
+        // The user opens Series while the films are still being read.
+        store.openSection('series');
+        gates.movie.resolve([]);
+        await waitForCondition(() => requested.length === 2);
+        expect(store.contentLoadStateByType()).toEqual({
+            live: 'loading',
+            vod: 'ready',
+            series: 'loading',
+        });
+        expect(requested).toEqual(['movie', 'series']);
+
+        gates.series.resolve([]);
+        gates.live.resolve([]);
+        await initialization;
+        expect(requested).toEqual(['movie', 'series', 'live']);
+        expect(store.isContentInitialized()).toBe(true);
+    });
+
     it('holds the source busy for removal and refresh until the import settles', async () => {
         const gate = createDeferred<unknown[]>();
         dataSource.getContent.mockImplementation(() => gate.promise);

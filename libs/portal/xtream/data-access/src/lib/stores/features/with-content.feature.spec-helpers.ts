@@ -107,13 +107,16 @@ export function createContentTestStore(
             playlistId: TEST_PLAYLIST.id,
             currentPlaylist: TEST_PLAYLIST,
             portalStatus: 'active' as PortalStatusType,
-            selectedContentType: 'vod' as const,
+            selectedContentType: 'live' as 'live' | 'vod' | 'series',
         }),
         withMethods((store) => ({
             async checkPortalStatus(): Promise<PortalStatusType> {
                 const status = await checkPortalStatus();
                 patchState(store, { portalStatus: status });
                 return status;
+            },
+            openSection(selectedContentType: 'live' | 'vod' | 'series'): void {
+                patchState(store, { selectedContentType });
             },
             /** Simulates the user opening another playlist. */
             switchPlaylist(playlistId: string): void {

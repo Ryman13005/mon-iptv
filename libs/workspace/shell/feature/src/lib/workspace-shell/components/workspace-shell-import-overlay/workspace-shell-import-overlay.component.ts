@@ -20,7 +20,12 @@ export class WorkspaceShellImportOverlayComponent {
     protected readonly xtreamImport = inject(WorkspaceShellXtreamImportService);
     protected readonly progressView = computed<ImportProgressView>(() => ({
         title: this.xtreamImport.xtreamImportTitleLabel(),
-        source: this.xtreamImport.xtreamImportSourceLabel(),
+        // The badge would repeat the title while the saved catalog is read.
+        source:
+            this.xtreamImport.xtreamImportSourceLabel() ===
+            this.xtreamImport.xtreamImportTitleLabel()
+                ? ''
+                : this.xtreamImport.xtreamImportSourceLabel(),
         tone: this.xtreamImport.xtreamImportPhaseTone(),
         phase: this.xtreamImport.xtreamImportPhaseLabel(),
         detail: this.xtreamImport.xtreamImportDetailLabel(),
@@ -29,6 +34,10 @@ export class WorkspaceShellImportOverlayComponent {
         progress: this.xtreamImport.xtreamImportProgressLabel(),
         canCancel: this.xtreamImport.canCancelXtreamImport(),
         cancelling: this.xtreamImport.isCancellingXtreamImport(),
+        cancelLabelKey:
+            this.xtreamImport.xtreamImportPhase() === 'loading-cached'
+                ? 'CANCEL'
+                : undefined,
     }));
 
     onCancel(): void {

@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
+import type { PortalRailSection } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     RuntimeCapabilitiesService,
@@ -98,7 +99,9 @@ export class WorkspaceShellXtreamImportService {
             this.isRefreshPreparationRunningForPlaylist(context.playlistId);
 
         return (
-            (this.isImportRunning() || isPreparingCurrentPlaylist) &&
+            (isPreparingCurrentPlaylist ||
+                (this.isImportRunning() &&
+                    !this.isUsableDuringLocalLoad(section))) &&
             (section === 'vod' ||
                 section === 'live' ||
                 section === 'series' ||
@@ -106,6 +109,32 @@ export class WorkspaceShellXtreamImportService {
                 section === 'recently-added')
         );
     });
+
+    /**
+     * Reading the saved catalog must not hold back a page that already has
+     * its data: a category section opens once its own type is loaded, while
+     * search (it queries SQLite) and recently added (it fills in as types
+     * arrive) never wait for the rest.
+     */
+    private isUsableDuringLocalLoad(section: PortalRailSection | null) {
+        if (this.xtreamStore.isImporting()) {
+            return false;
+        }
+        switch (section) {
+            case 'live':
+            case 'vod':
+            case 'series':
+                return (
+                    this.xtreamStore.contentLoadStateByType()[section] ===
+                    'ready'
+                );
+            case 'search':
+            case 'recently-added':
+                return true;
+            default:
+                return false;
+        }
+    }
 
     /**
      * Remote imports (the store flags `isImporting` for every phase except
@@ -142,7 +171,12 @@ export class WorkspaceShellXtreamImportService {
             return this.translateText('WORKSPACE.SHELL.XTREAM_REFRESH_TITLE');
         }
 
-        return this.translateText('WORKSPACE.SHELL.XTREAM_IMPORT_TITLE');
+        // Nothing is synced while the saved catalog is only being read.
+        return this.translateText(
+            this.xtreamStore.currentImportPhase() === 'loading-cached'
+                ? 'WORKSPACE.SHELL.XTREAM_IMPORT_LOCAL_BADGE'
+                : 'WORKSPACE.SHELL.XTREAM_IMPORT_TITLE'
+        );
     });
 
     readonly xtreamImportTypeLabel = computed(() => {

@@ -91,6 +91,7 @@ describe('XtreamWorkspaceRouteSession', () => {
         vod: 'idle',
         series: 'idle',
     });
+    const activeImportSessionId = signal<string | null>(null);
     const contentInitBlockReason = signal<XtreamContentInitBlockReason | null>(
         null
     );
@@ -153,6 +154,7 @@ describe('XtreamWorkspaceRouteSession', () => {
         isContentInitialized,
         selectedCategoryId,
         contentLoadStateByType,
+        activeImportSessionId,
         contentInitBlockReason,
         liveCategories,
         liveStreams,
@@ -256,6 +258,7 @@ describe('XtreamWorkspaceRouteSession', () => {
             vod: 'idle',
             series: 'idle',
         });
+        activeImportSessionId.set(null);
         contentInitBlockReason.set(null);
         liveCategories.set([{ id: 11, xtream_id: 7 }]);
         matchesUpdate.mockReset().mockReturnValue(false);
@@ -497,6 +500,41 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(router.url).toBe(`${live}?q=Sample`);
         expect(selectedCategoryId()).toBeNull();
         expect(xtreamStore.reloadLiveCatalog).toHaveBeenCalledTimes(1);
+    });
+
+    it('selects a section opened while the catalog is still loading', async () => {
+        xtreamStore.checkPortalStatus.mockImplementation(async () => {
+            portalStatus.set('active');
+            return 'active';
+        });
+        const loading = createDeferred<void>();
+        xtreamStore.initializeContent.mockImplementationOnce(() => {
+            activeImportSessionId.set('session-1');
+            return loading.promise;
+        });
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+        expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
+        expect(selectedContentType()).toBe('vod');
+
+        router.url = `/workspace/xtreams/${PLAYLIST_ID}/series/33`;
+        routerEvents.next(new NavigationEnd(5, router.url, router.url));
+
+        // Before the first load settles: the page renders this selection.
+        expect(selectedContentType()).toBe('series');
+        expect(selectedCategoryId()).toBe(33);
+
+        activeImportSessionId.set(null);
+        isContentInitialized.set(true);
+        contentLoadStateByType.set({
+            live: 'ready',
+            vod: 'ready',
+            series: 'ready',
+        });
+        loading.resolve();
+        await flushEffects();
+        expect(selectedContentType()).toBe('series');
+        expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
     });
 
     it('holds the routed source busy until the import it awaits settles', async () => {

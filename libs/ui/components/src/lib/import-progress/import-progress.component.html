@@ -50,7 +50,8 @@
                 {{
                     (view().cancelling
                         ? 'WORKSPACE.SHELL.XTREAM_IMPORT_CANCELLING'
-                        : 'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL'
+                        : (view().cancelLabelKey ??
+                          'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL')
                     ) | translate
                 }}
             </button>

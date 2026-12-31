@@ -56,15 +56,21 @@ describe('WorkspaceShellXtreamImportService', () => {
     describe('import overlay visibility', () => {
         const activeImportSessionId = signal<string | null>(null);
         const isImporting = signal(false);
-        const refreshPreparation = signal<{ playlistId: string } | null>(
-            null
-        );
+        const currentSection = signal('vod');
+        const contentLoadStateByType = signal<Record<string, string>>({});
+        const refreshPreparation = signal<{ playlistId: string } | null>(null);
         let service: WorkspaceShellXtreamImportService;
 
         beforeEach(() => {
             jest.useFakeTimers();
             activeImportSessionId.set(null);
             isImporting.set(false);
+            currentSection.set('vod');
+            contentLoadStateByType.set({
+                live: 'loading',
+                vod: 'loading',
+                series: 'loading',
+            });
             refreshPreparation.set(null);
             TestBed.configureTestingModule({
                 imports: [TranslateModule.forRoot()],
@@ -75,6 +81,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                         useValue: {
                             activeImportSessionId,
                             isImporting,
+                            contentLoadStateByType,
                             contentInitBlockReason: signal(null),
                         },
                     },
@@ -91,7 +98,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                                 provider: 'xtreams',
                                 playlistId: 'portal-1',
                             }),
-                            currentSection: signal('vod'),
+                            currentSection,
                         },
                     },
                 ],
@@ -131,6 +138,36 @@ describe('WorkspaceShellXtreamImportService', () => {
             advance(0);
             expect(service.showXtreamImportOverlay()).toBe(false);
         });
+
+        it('opens a section once its own type is loaded', () => {
+            activeImportSessionId.set('session-1');
+            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+            expect(service.showXtreamImportOverlay()).toBe(true);
+
+            contentLoadStateByType.update((state) => ({
+                ...state,
+                vod: 'ready',
+            }));
+            expect(service.showXtreamImportOverlay()).toBe(false);
+
+            // Another section still has to wait for its own rows.
+            currentSection.set('series');
+            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+            expect(service.showXtreamImportOverlay()).toBe(true);
+        });
+
+        it.each(['search', 'recently-added'])(
+            'never blocks %s while the saved catalog is read',
+            (section) => {
+                currentSection.set(section);
+                activeImportSessionId.set('session-1');
+                advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+                expect(service.showXtreamImportOverlay()).toBe(false);
+
+                isImporting.set(true);
+                expect(service.showXtreamImportOverlay()).toBe(true);
+            }
+        );
 
         it('restarts the delay for the next load', () => {
             activeImportSessionId.set('session-1');
