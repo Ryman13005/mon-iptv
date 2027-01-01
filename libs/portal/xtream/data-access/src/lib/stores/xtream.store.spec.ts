@@ -27,7 +27,7 @@ import {
 } from '../services/xtream-vod-playback-source';
 import { XtreamUrlService } from '../services/xtream-url.service';
 import { XtreamXmltvFallbackService } from '../services/xtream-xmltv-fallback.service';
-import { XtreamStore } from './xtream.store';
+import { XTREAM_SERIES_RETRY_DELAY_MS, XtreamStore } from './xtream.store';
 
 const PLAYLIST: XtreamPlaylistData = {
     id: 'playlist-b',
@@ -88,6 +88,7 @@ function configureStore(
             },
             { provide: XTREAM_DATA_SOURCE, useValue: dataSource },
             { provide: XtreamApiService, useValue: xtreamApiService },
+            { provide: XTREAM_SERIES_RETRY_DELAY_MS, useValue: 0 },
             { provide: DatabaseService, useValue: {} },
             { provide: PlaylistsService, useValue: {} },
             {
@@ -544,5 +545,13 @@ describe('XtreamStore VOD details recovery', () => {
 
         expect(store.selectedItem()).toBeNull();
         expect(store.isLoadingDetails()).toBe(false);
+        // Tried twice, without the global alert: the page shows the error.
+        expect(xtreamApiService.getSeriesInfo.mock.calls).toEqual(
+            Array.from({ length: 2 }, () => [
+                expect.anything(),
+                '99',
+                { suppressErrorLog: true },
+            ])
+        );
     });
 });

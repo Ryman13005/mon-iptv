@@ -4,7 +4,10 @@ import {
     IncompleteStalkerSeriesCatalogError,
     StalkerSecondStreamService,
 } from '@iptvnator/portal/stalker/data-access';
-import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamApiService,
+    XtreamSeriesCopiesService,
+} from '@iptvnator/portal/xtream/data-access';
 import type {
     XtreamSerieDetails,
     XtreamSerieEpisode,
@@ -113,6 +116,7 @@ function hasIncompleteXtreamSeasons(
 @Injectable({ providedIn: 'root' })
 export class DashboardSeriesEpisodesService {
     private readonly api = inject(XtreamApiService);
+    private readonly copies = inject(XtreamSeriesCopiesService);
     private readonly injector = inject(Injector);
     private readonly logger = createLogger('DashboardSeriesEpisodes');
     private readonly entries = signal<
@@ -357,6 +361,12 @@ export class DashboardSeriesEpisodesService {
             request.credentials,
             request.seriesId,
             { suppressErrorLog: true }
+        );
+        // The page of this series can then open without asking again.
+        void this.copies.save(
+            { id: request.playlistId, ...request.credentials },
+            request.seriesId,
+            details
         );
         const episodes = { ...details?.episodes };
         // Keep advertised empty main seasons visible to the completion check.

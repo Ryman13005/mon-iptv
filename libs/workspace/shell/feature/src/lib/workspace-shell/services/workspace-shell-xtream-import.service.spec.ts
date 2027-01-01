@@ -57,6 +57,7 @@ describe('WorkspaceShellXtreamImportService', () => {
         const activeImportSessionId = signal<string | null>(null);
         const isImporting = signal(false);
         const currentSection = signal('vod');
+        const currentUrl = signal('/workspace/xtreams/portal-1/vod');
         const contentLoadStateByType = signal<Record<string, string>>({});
         const refreshPreparation = signal<{ playlistId: string } | null>(null);
         let service: WorkspaceShellXtreamImportService;
@@ -66,6 +67,7 @@ describe('WorkspaceShellXtreamImportService', () => {
             activeImportSessionId.set(null);
             isImporting.set(false);
             currentSection.set('vod');
+            currentUrl.set('/workspace/xtreams/portal-1/vod');
             contentLoadStateByType.set({
                 live: 'loading',
                 vod: 'loading',
@@ -99,6 +101,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                                 playlistId: 'portal-1',
                             }),
                             currentSection,
+                            currentUrl,
                         },
                     },
                 ],
@@ -168,6 +171,20 @@ describe('WorkspaceShellXtreamImportService', () => {
                 expect(service.showXtreamImportOverlay()).toBe(true);
             }
         );
+
+        it('opens one series without waiting for the saved catalog', () => {
+            currentSection.set('series');
+            currentUrl.set('/workspace/xtreams/portal-1/series/12?x=1');
+            activeImportSessionId.set('session-1');
+            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+            expect(service.showXtreamImportOverlay()).toBe(true);
+
+            currentUrl.set('/workspace/xtreams/portal-1/series/12/345?x=1');
+            expect(service.showXtreamImportOverlay()).toBe(false);
+
+            isImporting.set(true);
+            expect(service.showXtreamImportOverlay()).toBe(true);
+        });
 
         it('restarts the delay for the next load', () => {
             activeImportSessionId.set('session-1');

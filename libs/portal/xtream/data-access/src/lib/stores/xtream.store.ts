@@ -1,7 +1,7 @@
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
-import { DestroyRef } from '@angular/core';
-import { inject } from '@angular/core';
+import { DestroyRef, inject, InjectionToken } from '@angular/core';
 import { signalStore, withMethods, withHooks } from '@ngrx/signals';
+import { TranslateService } from '@ngx-translate/core';
 import {
     XtreamSerieDetails,
     XtreamVodDetails,
@@ -12,6 +12,10 @@ import { withRecentItems } from '../with-recent-items';
 
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
+import {
+    serializeSeriesDetails,
+    XtreamSeriesCopiesService,
+} from '../services/xtream-series-copies.service';
 
 import { TmdbEnrichmentService } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
@@ -30,6 +34,16 @@ import {
 
 import { createXtreamDetailsRequestGuard } from './xtream-details-request-guard';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
+import {
+    loadSeriesDetails,
+    NoSeriesAnswerError,
+} from './xtream-series-details-loader';
+
+/** The pause before a failed series request is sent once more. */
+export const XTREAM_SERIES_RETRY_DELAY_MS = new InjectionToken<number>(
+    'XTREAM_SERIES_RETRY_DELAY_MS',
+    { providedIn: 'root', factory: () => 1500 }
+);
 
 /** Facade composing the Xtream feature stores and cross-feature workflows. */
 export const XtreamStore = signalStore(
@@ -52,6 +66,9 @@ export const XtreamStore = signalStore(
         const xtreamApiService = inject(XtreamApiService);
         const dataSource = inject(XTREAM_DATA_SOURCE);
         const tmdbEnrichment = inject(TmdbEnrichmentService);
+        const translate = inject(TranslateService);
+        const seriesCopies = inject(XtreamSeriesCopiesService);
+        const seriesRetryDelayMs = inject(XTREAM_SERIES_RETRY_DELAY_MS);
         const logger = createLogger('XtreamStore');
         const detailsRequestGuard = createXtreamDetailsRequestGuard(
             () => store.currentPlaylist()?.id
@@ -261,38 +278,63 @@ export const XtreamStore = signalStore(
                 store.setIsLoadingDetails(true);
                 store.setDetailsError(null);
                 store.setSelectedItem(null);
-                xtreamApiService
-                    .getSeriesInfo(credentials, params.serialId)
-                    .then((serialDetails: XtreamSerieDetails) => {
-                        if (!isCurrentRequest()) return;
-                        store.setSelectedCategory(params.categoryId);
-                        store.setSelectedItem({
-                            ...serialDetails,
-                            info: stripXtreamSerieInfoPlaceholders(
-                                serialDetails?.info
-                            ),
-                            series_id: params.serialId,
-                        });
-                        store.resetTmdbSeasonMetadata(params.serialId);
-                        void store.trackTmdbEpisodeMetadata(
-                            tmdbShowMetadataKey(params.serialId),
-                            enrichDetails(isCurrentRequest, (helpers) =>
-                                helpers.enrichSerialSelectionWithTmdb(
-                                    store,
-                                    tmdbEnrichment,
-                                    params.serialId,
-                                    isCurrentRequest
-                                )
+                let latestView = 0;
+                const show = (serialDetails: XtreamSerieDetails): void => {
+                    const view = ++latestView;
+                    const isCurrentView = () =>
+                        view === latestView && isCurrentRequest();
+                    store.setSelectedCategory(params.categoryId);
+                    store.setSelectedItem({
+                        ...serialDetails,
+                        info: stripXtreamSerieInfoPlaceholders(
+                            serialDetails.info
+                        ),
+                        series_id: params.serialId,
+                    });
+                    store.setIsLoadingDetails(false);
+                    store.resetTmdbSeasonMetadata(params.serialId);
+                    void store.trackTmdbEpisodeMetadata(
+                        tmdbShowMetadataKey(params.serialId),
+                        enrichDetails(isCurrentView, (helpers) =>
+                            helpers.enrichSerialSelectionWithTmdb(
+                                store,
+                                tmdbEnrichment,
+                                params.serialId,
+                                isCurrentView
                             )
-                        );
-                    })
+                        )
+                    );
+                };
+                loadSeriesDetails({
+                    // A failure may still end well (a copy, a second try), and
+                    // the page reports the one that does not.
+                    request: () =>
+                        xtreamApiService.getSeriesInfo(
+                            credentials,
+                            params.serialId,
+                            { suppressErrorLog: true }
+                        ),
+                    serialize: (details) =>
+                        serializeSeriesDetails(details, playlist),
+                    readCopy: () =>
+                        seriesCopies.read(playlist, params.serialId),
+                    writeCopy: (json) =>
+                        seriesCopies.write(playlist, params.serialId, json),
+                    isCurrent: isCurrentRequest,
+                    show,
+                    retryDelayMs: seriesRetryDelayMs,
+                })
                     .catch((error: unknown) => {
                         if (!isCurrentRequest()) return;
                         logger.error('Error fetching series details', error);
                         store.setDetailsError(
-                            error instanceof Error
-                                ? error.message
-                                : 'Unknown error'
+                            error instanceof NoSeriesAnswerError
+                                ? translate.instant(
+                                      'PORTALS.ERROR_VIEW.PORTAL_UNAVAILABLE.TITLE'
+                                  )
+                                : error instanceof Error
+                                  ? error.message
+                                  : 'Unknown error'
                         );
                     })
                     .finally(() => {

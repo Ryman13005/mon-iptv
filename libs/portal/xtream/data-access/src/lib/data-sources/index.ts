@@ -3,6 +3,7 @@ import {
     PLAYLIST_DELETE_CLEANUP,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import { XtreamSeriesCopiesService } from '../services/xtream-series-copies.service';
 import { ElectronXtreamDataSource } from './electron-xtream-data-source';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import {
@@ -51,8 +52,10 @@ export function provideXtreamDataSource(
                 const dataSource = inject(XTREAM_DATA_SOURCE);
                 const runtime = inject(RuntimeCapabilitiesService);
                 const injector = inject(Injector);
+                const seriesCopies = inject(XtreamSeriesCopiesService);
 
                 return async (playlistId: string) => {
+                    await seriesCopies.forget(playlistId);
                     if (runtime.supportsXtreamSqliteDataSource) {
                         // Authoritative playlist deletion already removed SQLite rows.
                         // Remove only the dormant renderer-side restore record here.

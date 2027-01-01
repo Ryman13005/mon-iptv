@@ -155,6 +155,9 @@ export class AppComponent implements OnInit {
 
     ngOnInit() {
         this.triggerAutoUpdatePlaylists();
+        if (this.runtime.isElectron) {
+            this.preloadSeries();
+        }
         this.store.dispatch(PlaylistActions.loadPlaylists());
         this.translate.setDefaultLang(this.DEFAULT_LANG);
 
@@ -232,6 +235,15 @@ export class AppComponent implements OnInit {
         const { refreshStartupEpg } =
             await import('./services/startup-epg-refresh');
         await refreshStartupEpg(this.injector, urls, revision);
+    }
+
+    /** Keeps the user's own series ready to open, in the background. */
+    private preloadSeries(): void {
+        void import('./services/series-preload')
+            .then(({ startSeriesPreload }) => startSeriesPreload(this.injector))
+            .catch((error: unknown) =>
+                console.error('Could not prepare the series.', error)
+            );
     }
 
     /**

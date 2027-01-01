@@ -114,7 +114,8 @@ export class WorkspaceShellXtreamImportService {
      * Reading the saved catalog must not hold back a page that already has
      * its data: a category section opens once its own type is loaded, while
      * search (it queries SQLite) and recently added (it fills in as types
-     * arrive) never wait for the rest.
+     * arrive) never wait for the rest. Neither does a series' own page: it is
+     * filled by its own request, not by the catalog.
      */
     private isUsableDuringLocalLoad(section: PortalRailSection | null) {
         if (this.xtreamStore.isImporting()) {
@@ -124,6 +125,9 @@ export class WorkspaceShellXtreamImportService {
             case 'live':
             case 'vod':
             case 'series':
+                if (this.isSeriesPage()) {
+                    return true;
+                }
                 return (
                     this.xtreamStore.contentLoadStateByType()[section] ===
                     'ready'
@@ -134,6 +138,13 @@ export class WorkspaceShellXtreamImportService {
             default:
                 return false;
         }
+    }
+
+    /** `/workspace/xtreams/:id/series/:categoryId/:serialId` */
+    private isSeriesPage(): boolean {
+        return /^\/workspace\/xtreams\/[^/]+\/series\/[^/]+\/[^/]+$/.test(
+            this.routeState.currentUrl().split(/[?#]/)[0] ?? ''
+        );
     }
 
     /**

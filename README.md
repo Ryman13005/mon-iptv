@@ -20,7 +20,7 @@ Lecteur IPTV gratuit pour Windows, en français, sans publicité.
 
 ## Télécharger
 
-[Dernière version pour Windows 64 bits](https://github.com/Ryman13005/mon-iptv/releases/latest) :
+[Dernière version pour Windows 64 bits](https://github.com/ryman-dev/mon-iptv/releases/latest) :
 téléchargez le zip, extrayez tout le dossier, puis ouvrez `Mon IPTV.exe`.
 
 L'app n'est pas signée : Windows peut afficher un avertissement ou la bloquer.

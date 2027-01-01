@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, take } from 'rxjs';
+import { XtreamSeriesCopiesService } from '@iptvnator/portal/xtream/data-access';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import {
@@ -29,6 +30,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
 export class SettingsPlaylistResetFacade {
     private readonly databaseService = inject(DatabaseService);
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly seriesCopies = inject(XtreamSeriesCopiesService);
     private readonly matDialog = inject(MatDialog);
     private readonly playlistsService = inject(PlaylistsService);
     private readonly playlistBackend = inject(PlaylistStorageBackend);
@@ -115,6 +117,7 @@ export class SettingsPlaylistResetFacade {
             if (!deleted) {
                 throw new Error('Delete all playlists returned success=false');
             }
+            await this.seriesCopies.forget();
             // Shared sources use per-ID cleanup. Another tab may already have
             // created new sources/locks outside this deletion's snapshot.
             if (
