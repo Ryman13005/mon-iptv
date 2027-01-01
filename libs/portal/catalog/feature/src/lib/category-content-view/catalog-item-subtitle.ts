@@ -21,6 +21,11 @@ export function createCatalogItemSubtitle<C, I, S>(
             };
         if (catalog.isPaginatedContentLoading())
             return { key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING', params: {} };
+        if (catalog.isItemCountPending?.())
+            return {
+                key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING_CACHED',
+                params: {},
+            };
         const count = catalog.categoryItemCount();
         if (hideWatched.active())
             return {

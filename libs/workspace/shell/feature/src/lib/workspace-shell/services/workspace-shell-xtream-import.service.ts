@@ -112,7 +112,8 @@ export class WorkspaceShellXtreamImportService {
 
     /**
      * Reading the saved catalog must not hold back a page that already has
-     * its data: a category section opens once its own type is loaded, while
+     * its data: a category section opens once its own type is loaded, or its
+     * first saved movies are, while
      * search (it queries SQLite) and recently added (it fills in as types
      * arrive) never wait for the rest. Neither does a series' own page: it is
      * filled by its own request, not by the catalog.
@@ -130,7 +131,8 @@ export class WorkspaceShellXtreamImportService {
                 }
                 return (
                     this.xtreamStore.contentLoadStateByType()[section] ===
-                    'ready'
+                        'ready' ||
+                    (section === 'vod' && this.xtreamStore.hasCatalogPreview())
                 );
             case 'search':
             case 'recently-added':

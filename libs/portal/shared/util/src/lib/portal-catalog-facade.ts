@@ -63,6 +63,8 @@ export interface PortalCatalogFacade<
     readonly paginatedContent: Signal<readonly TItem[] | undefined>;
     readonly selectedItem: Signal<TSelectedItem | null | undefined>;
     readonly isPaginatedContentLoading: Signal<boolean>;
+    /** True while only the start of the list is shown: its count is unknown. */
+    readonly isItemCountPending?: Signal<boolean>;
     /**
      * Null while no provider category is selected and the catalog lists every
      * item; the view shows its own translated "All items" title then.

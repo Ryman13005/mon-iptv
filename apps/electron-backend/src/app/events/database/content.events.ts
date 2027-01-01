@@ -12,6 +12,7 @@ import type {
     ContentMetadataPatch,
     GlobalSearchPaginationOptions,
     GlobalSearchResultSource,
+    XtreamContentPageRequest,
 } from '@iptvnator/shared/interfaces';
 
 handleWorkerRequest(
@@ -28,6 +29,11 @@ handleWorkerRequest(
         playlistId,
         type,
     })
+);
+
+handleWorkerRequest(
+    'DB_GET_CONTENT_PAGE',
+    (request: XtreamContentPageRequest) => request
 );
 
 handleWorkerRequest(

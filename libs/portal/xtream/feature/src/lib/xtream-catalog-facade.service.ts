@@ -45,6 +45,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly appendError = computed(() => false);
     readonly isPaginatedContentLoading =
         this.xtreamStore.isPaginatedContentLoading;
+    readonly isItemCountPending = this.xtreamStore.isContentPartial;
     readonly selectedCategoryTitle = computed(() => {
         if (!this.xtreamStore.selectedCategoryId()) {
             return null;

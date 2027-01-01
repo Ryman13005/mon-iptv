@@ -20,6 +20,7 @@ import {
 import { TmdbEnrichmentService } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
+    withCatalogPreview,
     withContent,
     withEpg,
     withPlaybackPositions,
@@ -54,6 +55,7 @@ export const XtreamStore = signalStore(
     withContent(),
     withPlaybackPositions(),
     withSelection(),
+    withCatalogPreview(),
     withSearch(),
     withEpg(),
     withPlayer(),

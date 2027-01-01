@@ -106,6 +106,7 @@ import type {
     StreamProbeHeaders,
     VodSourcePin,
     XtreamCategory,
+    XtreamContentPageRequest,
 } from '@iptvnator/shared/interfaces';
 import {
     DEBUG_TRACE_EVENT_CHANNEL,
@@ -1028,6 +1029,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_HAS_CONTENT', playlistId, type),
     dbGetContent: (playlistId: string, type: string) =>
         ipcRenderer.invoke('DB_GET_CONTENT', playlistId, type),
+    dbGetContentPage: (request: XtreamContentPageRequest) =>
+        ipcRenderer.invoke('DB_GET_CONTENT_PAGE', request),
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

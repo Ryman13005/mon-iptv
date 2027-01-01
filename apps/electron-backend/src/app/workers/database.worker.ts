@@ -110,11 +110,13 @@ import {
     upsertAppPlaylists,
 } from '../database/operations/playlist.operations';
 import { setPlaylistServerTimezone } from '../database/operations/playlist-server-timezone.operations';
+import { getContentPage } from '../database/operations/content-page.operations';
 import { checkXtreamCatalogConnection } from '../database/operations/xtream-catalog-state';
 import type {
     XtreamCatalogStateCondition,
     XtreamStartupRefreshCondition,
     XtreamContentType,
+    XtreamContentPageRequest,
 } from '@iptvnator/shared/interfaces';
 import {
     addRecentItem,
@@ -585,6 +587,12 @@ async function executeRequest(
                 capturePhase
             );
         }
+
+        case 'DB_GET_CONTENT_PAGE':
+            return getContentPage(
+                db,
+                message.payload as XtreamContentPageRequest
+            );
 
         case 'DB_GET_GLOBAL_RECENTLY_ADDED': {
             const payload = message.payload as {

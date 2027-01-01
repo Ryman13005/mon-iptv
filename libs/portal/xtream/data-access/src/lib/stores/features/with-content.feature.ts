@@ -44,6 +44,7 @@ import {
 import {
     ContentType,
     PortalStatusType,
+    XtreamCatalogPreview,
     XtreamCachedContentScope,
     XtreamContentInitBlockReason,
     XtreamContentLoadState,
@@ -100,6 +101,8 @@ export interface ContentState {
     vodStreams: XtreamVodStream[];
     vodStreamsPlaylistId: string | null;
     serialStreams: XtreamSerieItem[];
+    /** See `withCatalogPreview`. */
+    catalogPreview: XtreamCatalogPreview | null;
     isLoadingCategories: boolean;
     areCategoriesWithheld: boolean;
     isLoadingContent: boolean;
@@ -137,6 +140,7 @@ const initialContentState: ContentState = {
     vodStreams: [],
     vodStreamsPlaylistId: null,
     serialStreams: [],
+    catalogPreview: null,
     isLoadingCategories: false,
     areCategoriesWithheld: false,
     isLoadingContent: false,
@@ -1572,6 +1576,7 @@ export function withContent() {
                     }
                     patchState(store, {
                         areCategoriesWithheld: true,
+                        catalogPreview: null,
                         liveCategories: [],
                         vodCategories: [],
                         serialCategories: [],

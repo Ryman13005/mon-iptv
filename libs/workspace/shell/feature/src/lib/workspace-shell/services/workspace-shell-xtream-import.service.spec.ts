@@ -59,6 +59,7 @@ describe('WorkspaceShellXtreamImportService', () => {
         const currentSection = signal('vod');
         const currentUrl = signal('/workspace/xtreams/portal-1/vod');
         const contentLoadStateByType = signal<Record<string, string>>({});
+        const hasCatalogPreview = signal(false);
         const refreshPreparation = signal<{ playlistId: string } | null>(null);
         let service: WorkspaceShellXtreamImportService;
 
@@ -73,6 +74,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                 vod: 'loading',
                 series: 'loading',
             });
+            hasCatalogPreview.set(false);
             refreshPreparation.set(null);
             TestBed.configureTestingModule({
                 imports: [TranslateModule.forRoot()],
@@ -84,6 +86,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                             activeImportSessionId,
                             isImporting,
                             contentLoadStateByType,
+                            hasCatalogPreview,
                             contentInitBlockReason: signal(null),
                         },
                     },
@@ -171,6 +174,22 @@ describe('WorkspaceShellXtreamImportService', () => {
                 expect(service.showXtreamImportOverlay()).toBe(true);
             }
         );
+
+        it('opens the movies as soon as some can be shown, not during an import', () => {
+            activeImportSessionId.set('session-1');
+            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+            expect(service.showXtreamImportOverlay()).toBe(true);
+
+            hasCatalogPreview.set(true);
+            expect(service.showXtreamImportOverlay()).toBe(false);
+
+            currentSection.set('live');
+            expect(service.showXtreamImportOverlay()).toBe(true);
+
+            currentSection.set('vod');
+            isImporting.set(true);
+            expect(service.showXtreamImportOverlay()).toBe(true);
+        });
 
         it('opens one series without waiting for the saved catalog', () => {
             currentSection.set('series');

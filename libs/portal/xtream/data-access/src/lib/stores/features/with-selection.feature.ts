@@ -19,12 +19,12 @@ import {
     CatalogScrollState,
     SelectionState,
     XtreamCategorySortMode,
-    XtreamSelectionCategory,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
     initialSelectionState,
     matchesCurrentSelection,
 } from './with-selection.models';
+import { createSelectionPreview } from './with-selection-preview.util';
 import { findSelectedCategory } from './with-selection-category.util';
 import {
     sortByMode,
@@ -158,6 +158,9 @@ export function withSelection() {
                 selectedTypeContentReady()
             );
 
+            const { hasCatalogPreview, isContentPartial, previewRows } =
+                createSelectionPreview(store, selectedTypeContentLoading);
+
             // ---------------------------------------------------------------------------
             // Stable filter + sort intermediate.
             // Depends on category / search / sort — but NOT on page or limit.
@@ -171,11 +174,15 @@ export function withSelection() {
 
                 if (categoryType === 'vod' || categoryType === 'series') {
                     const minRating = store.minRating();
-                    let filtered = categoryId
-                        ? getVisibleContentForType(categoryType).filter(
-                              (item) => Number(item.category_id) === categoryId
-                          )
-                        : sortedContent();
+                    const preview = previewRows();
+                    let filtered = preview
+                        ? sortByMode(preview, sortMode, categoryType)
+                        : categoryId
+                          ? getVisibleContentForType(categoryType).filter(
+                                (item) =>
+                                    Number(item.category_id) === categoryId
+                            )
+                          : sortedContent();
 
                     filtered = filterBySearchTerm(filtered, searchTerm);
                     filtered = filterByMinRating(filtered, minRating);
@@ -303,11 +310,15 @@ export function withSelection() {
                  */
                 isPaginatedContentLoading: computed(
                     () =>
-                        selectedTypeContentLoading() ||
+                        (selectedTypeContentLoading() && !previewRows()) ||
                         (store.selectedContentType() === 'vod' &&
                             store.watchStateFilter() !== null &&
                             store.positionsLoadState() === 'loading')
                 ),
+
+                hasCatalogPreview,
+
+                isContentPartial,
 
                 selectedTypeContentState,
 

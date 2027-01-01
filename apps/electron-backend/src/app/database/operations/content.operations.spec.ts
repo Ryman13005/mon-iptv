@@ -81,7 +81,7 @@ function createDbMock(result: unknown[] = []) {
 function createRecentlyAddedDbMock(resultsByCall: unknown[][]) {
     const queries: Array<{
         from: jest.Mock;
-        innerJoin: jest.Mock;
+        crossJoin: jest.Mock;
         limit: jest.Mock;
         orderBy: jest.Mock;
         where: jest.Mock;
@@ -90,13 +90,13 @@ function createRecentlyAddedDbMock(resultsByCall: unknown[][]) {
     const select = jest.fn(() => {
         const query = {
             from: jest.fn(),
-            innerJoin: jest.fn(),
+            crossJoin: jest.fn(),
             limit: jest.fn(),
             orderBy: jest.fn(),
             where: jest.fn(),
         };
         query.from.mockReturnValue(query);
-        query.innerJoin.mockReturnValue(query);
+        query.crossJoin.mockReturnValue(query);
         query.where.mockReturnValue(query);
         query.orderBy.mockReturnValue(query);
         query.limit.mockImplementation(async () => {

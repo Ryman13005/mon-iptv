@@ -22,3 +22,19 @@ export function isCategorySkeletonVisible(
         state.categoryCount === 0
     );
 }
+
+/**
+ * While the catalog is being read, categories open as soon as saved rows can
+ * be shown; their counts come from the whole catalog and arrive with it.
+ */
+export function categoryRailState(state: {
+    readonly skeleton: boolean;
+    readonly contentReady: boolean;
+    readonly previewShown: boolean;
+}): { readonly selectable: boolean; readonly counted: boolean } {
+    return {
+        selectable:
+            !state.skeleton && (state.contentReady || state.previewShown),
+        counted: !state.skeleton && state.contentReady,
+    };
+}

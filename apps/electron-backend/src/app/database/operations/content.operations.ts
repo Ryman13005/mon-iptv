@@ -620,8 +620,9 @@ export async function hasContent(
     playlistId: string,
     type: 'live' | 'movie' | 'series'
 ): Promise<boolean> {
-    const result = await db
-        .select({ count: sql<number>`count(*)` })
+    // One row is enough: counting a whole catalog holds the database worker.
+    const rows = await db
+        .select({ id: schema.content.id })
         .from(schema.content)
         .innerJoin(
             schema.categories,
@@ -632,9 +633,10 @@ export async function hasContent(
                 eq(schema.categories.playlistId, playlistId),
                 eq(schema.content.type, type)
             )
-        );
+        )
+        .limit(1);
 
-    return result[0].count > 0;
+    return rows.length > 0;
 }
 
 export async function getContent(
@@ -734,6 +736,8 @@ function getGlobalRecentlyAddedByType(
     playlistType?: RecentlyAddedPlaylistType
 ) {
     const whereConditions = [
+        eq(schema.content.categoryId, schema.categories.id),
+        eq(schema.categories.playlistId, schema.playlists.id),
         enabledXtreamCatalogCondition(),
         eq(schema.content.type, type),
         eq(schema.categories.hidden, false),
@@ -752,6 +756,10 @@ function getGlobalRecentlyAddedByType(
     // CAST(... AS INTEGER) blocks SQLite from using idx_content_type_added and
     // forces a full table scan + sort on the entire content table (often 100k+
     // rows) on every dashboard load.
+    //
+    // CROSS JOIN makes SQLite keep this table order. Left to choose, it can
+    // start with the playlists when a playlist type is given, then read and
+    // sort every title instead of stopping at the limit.
     return db
         .select({
             ...selectContentFields(),
@@ -760,14 +768,8 @@ function getGlobalRecentlyAddedByType(
             playlist_name: schema.playlists.name,
         })
         .from(schema.content)
-        .innerJoin(
-            schema.categories,
-            eq(schema.content.categoryId, schema.categories.id)
-        )
-        .innerJoin(
-            schema.playlists,
-            eq(schema.categories.playlistId, schema.playlists.id)
-        )
+        .crossJoin(schema.categories)
+        .crossJoin(schema.playlists)
         .where(and(...whereConditions))
         .orderBy(desc(schema.content.added))
         .limit(limit);

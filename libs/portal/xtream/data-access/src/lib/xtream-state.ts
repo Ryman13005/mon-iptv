@@ -7,6 +7,7 @@ import {
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
 import {
+    XtreamCatalogPreviewRows,
     XtreamContentItem,
     XtreamPlaylistData,
 } from './data-sources/xtream-data-source.interface';
@@ -21,6 +22,13 @@ export type XtreamContentLoadStateByType = Record<
     ContentType,
     XtreamContentLoadState
 >;
+
+/** Saved movies shown while the whole catalog is still being read. */
+export interface XtreamCatalogPreview extends XtreamCatalogPreviewRows {
+    readonly playlistId: string;
+    readonly type: ContentType;
+    readonly categoryId: number | null;
+}
 
 export type PortalStatusType =
     | 'active'

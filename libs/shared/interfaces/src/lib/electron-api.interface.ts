@@ -19,6 +19,7 @@ import type {
     XtreamCatalogStateResult,
     XtreamStartupRefreshCondition,
 } from './xtream-content-selection';
+import type { XtreamContentPageRequest } from './xtream-content-page.interface';
 import type { ZoomLevelAction } from './zoom-level.util';
 import type {
     CatchupDownloadMetadata,
@@ -1244,6 +1245,10 @@ export interface ElectronBridgeApi {
     dbGetContent: (
         playlistId: string,
         type: string
+    ) => Promise<ElectronBridgeXtreamContent[]>;
+    /** Absent on builds older than 1.0.4: read with `dbGetContent` then. */
+    dbGetContentPage?: (
+        request: XtreamContentPageRequest
     ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,

@@ -1,4 +1,7 @@
-import { isCategorySkeletonVisible } from './workspace-context-panel-loading.utils';
+import {
+    categoryRailState,
+    isCategorySkeletonVisible,
+} from './workspace-context-panel-loading.utils';
 
 describe('isCategorySkeletonVisible', () => {
     const loading = {
@@ -33,5 +36,38 @@ describe('isCategorySkeletonVisible', () => {
         expect(isCategorySkeletonVisible({ ...loading, loading: false })).toBe(
             false
         );
+    });
+});
+
+describe('categoryRailState', () => {
+    const waiting = {
+        skeleton: false,
+        contentReady: false,
+        previewShown: false,
+    };
+
+    it('opens categories with the first saved rows, counts with the catalog', () => {
+        expect(categoryRailState(waiting)).toEqual({
+            selectable: false,
+            counted: false,
+        });
+        expect(categoryRailState({ ...waiting, previewShown: true })).toEqual({
+            selectable: true,
+            counted: false,
+        });
+        expect(categoryRailState({ ...waiting, contentReady: true })).toEqual({
+            selectable: true,
+            counted: true,
+        });
+    });
+
+    it('has nothing to open while the skeleton is shown', () => {
+        expect(
+            categoryRailState({
+                skeleton: true,
+                contentReady: true,
+                previewShown: true,
+            })
+        ).toEqual({ selectable: false, counted: false });
     });
 });

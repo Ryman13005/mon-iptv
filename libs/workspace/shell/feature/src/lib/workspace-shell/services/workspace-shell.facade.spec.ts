@@ -55,6 +55,7 @@ class MockXtreamStore {
         vod: 'loading',
         series: 'loading',
     });
+    readonly hasCatalogPreview = signal(false);
     readonly currentImportPhase = signal<string | null>(null);
     readonly activeImportContentType = signal<'live' | 'vod' | 'series' | null>(
         null

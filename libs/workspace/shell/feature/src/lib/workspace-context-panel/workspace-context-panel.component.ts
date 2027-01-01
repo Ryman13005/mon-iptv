@@ -54,7 +54,10 @@ import {
     CategoryLockTarget,
     WorkspaceCategoryLockActionService,
 } from './workspace-category-lock-action.service';
-import { isCategorySkeletonVisible } from './workspace-context-panel-loading.utils';
+import {
+    categoryRailState,
+    isCategorySkeletonVisible,
+} from './workspace-context-panel-loading.utils';
 import {
     clearCategoryScope,
     hasActiveLiveCategoryRoute,
@@ -216,13 +219,18 @@ export class WorkspaceContextPanelComponent {
             categoryCount: this.xtreamCategories().length,
         })
     );
+    private readonly xtreamRailState = computed(() =>
+        categoryRailState({
+            skeleton: this.isXtreamCategoryLoading(),
+            contentReady: this.xtreamSelectedTypeContentReady(),
+            previewShown: this.xtreamStore.hasCatalogPreview(),
+        })
+    );
     readonly isXtreamCategoryInteractionEnabled = computed(
-        () =>
-            !this.isXtreamCategoryLoading() &&
-            this.xtreamSelectedTypeContentReady()
+        () => this.xtreamRailState().selectable
     );
     readonly xtreamCountDisplayMode = computed<'loading' | 'ready'>(() =>
-        this.isXtreamCategoryInteractionEnabled() ? 'ready' : 'loading'
+        this.xtreamRailState().counted ? 'ready' : 'loading'
     );
     readonly canManageXtreamCategories = computed(
         () => this.isXtreamCategories() && this.xtreamSelectedTypeCountsReady()

@@ -1,5 +1,9 @@
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
-import { ContentType, XtreamContentLoadState } from '../../xtream-state';
+import {
+    ContentType,
+    XtreamCatalogPreview,
+    XtreamContentLoadState,
+} from '../../xtream-state';
 
 export type XtreamCategorySortMode =
     | 'date-desc'
@@ -142,6 +146,7 @@ export interface XtreamSelectionItem {
 }
 
 export type ParentSelectionStoreLike = {
+    catalogPreview?: () => XtreamCatalogPreview | null;
     contentLoadStateByType?: () => Record<ContentType, XtreamContentLoadState>;
     isLoadingContent?: () => boolean;
     liveCategories?: () => XtreamSelectionCategory[];

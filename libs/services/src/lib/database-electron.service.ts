@@ -23,8 +23,12 @@ import type {
     XtreamBackupHiddenCategory,
     XtreamBackupRecentlyViewedItem,
     XtreamCategory,
+    XtreamContentPageRequest,
     XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
+
+/** Rows per read of a large catalog: small enough not to freeze the screen. */
+const XTREAM_CONTENT_PAGE_SIZE = 2_500;
 
 export interface XCategoryFromDb {
     id: number;
@@ -619,7 +623,36 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        return await window.electron.dbGetContent(playlistId, type);
+        // Movies are by far the longest list: read whole, they keep both the
+        // database worker and the page busy for seconds.
+        if (type !== 'movie' || !window.electron.dbGetContentPage) {
+            return await window.electron.dbGetContent(playlistId, type);
+        }
+        const rows: XtreamContent[] = [];
+        for (;;) {
+            const last = rows[rows.length - 1];
+            const page = await this.getXtreamContentPage({
+                playlistId,
+                type,
+                limit: XTREAM_CONTENT_PAGE_SIZE,
+                ...(last
+                    ? { after: { added: last.added ?? null, id: last.id } }
+                    : {}),
+            });
+            for (const row of page) {
+                rows.push(row);
+            }
+            if (page.length < XTREAM_CONTENT_PAGE_SIZE) {
+                return rows;
+            }
+        }
+    }
+
+    /** One page of a playlist's rows, newest first. */
+    async getXtreamContentPage(
+        request: XtreamContentPageRequest
+    ): Promise<XtreamContent[]> {
+        return (await window.electron.dbGetContentPage?.(request)) ?? [];
     }
 
     /**

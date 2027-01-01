@@ -35,11 +35,17 @@ import {
     XtreamCollectionRef,
     xtreamCollectionId,
     mapCategoryTypeToDbType,
+    XtreamCatalogPreviewRows,
     XtreamOperationOptions,
     XtreamCategoryFromDb,
     XtreamContentItem,
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
+
+/** Enough to fill and scroll a few screens before the catalog arrives. */
+const SECTION_PREVIEW_LIMIT = 200;
+/** Most categories fit whole, so sorting and filtering them works at once. */
+const CATEGORY_PREVIEW_LIMIT = 2_000;
 
 /**
  * Electron implementation of the Xtream data source.
@@ -456,6 +462,39 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         }
         if (!(await this.isEnabled(playlistId, type))) return [];
         return this.dbService.getXtreamContent(playlistId, type);
+    }
+
+    async getCatalogPreview(
+        playlistId: string,
+        categoryId: number | null
+    ): Promise<XtreamCatalogPreviewRows | null> {
+        // Same fail-closed gate as the full reads, and rows read under one
+        // lock state must not appear under the next.
+        if (this.parentalLock.withholdsEverything?.()) return null;
+        const lockVersion = this.parentalLock.version();
+        if (!(await this.isEnabled(playlistId, 'movie'))) return null;
+        if ((await this.getImportStatus(playlistId, 'movie')) !== 'completed') {
+            return null;
+        }
+        const limit =
+            categoryId === null
+                ? SECTION_PREVIEW_LIMIT
+                : CATEGORY_PREVIEW_LIMIT;
+        const items = await this.dbService.getXtreamContentPage({
+            playlistId,
+            type: 'movie',
+            limit,
+            visibleOnly: true,
+            ...(categoryId === null ? {} : { categoryId }),
+        });
+        if (
+            items.length === 0 ||
+            this.parentalLock.version() !== lockVersion ||
+            this.parentalLock.withholdsEverything?.()
+        ) {
+            return null;
+        }
+        return { items, complete: items.length < limit };
     }
 
     // =========================================================================

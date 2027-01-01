@@ -103,6 +103,7 @@ describe('WorkspaceContextPanelComponent', () => {
         currentImportPhase: xtreamImportPhase,
         isLoadingCategories: xtreamIsLoadingCategories,
         isContentBlocked: xtreamIsContentBlocked,
+        hasCatalogPreview: signal(false),
         setSelectedItem: jest.fn(),
         setSelectedCategory: jest.fn(),
         reloadCategories: jest.fn(),

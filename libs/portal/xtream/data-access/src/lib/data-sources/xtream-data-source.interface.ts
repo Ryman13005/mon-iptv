@@ -73,6 +73,12 @@ export interface XtreamPlaylistData {
  * Content item from the data source.
  * Includes fields from XtreamItem for template compatibility.
  */
+export interface XtreamCatalogPreviewRows {
+    readonly items: XtreamContentItem[];
+    /** Whether `items` is the whole list, not just its newest part. */
+    readonly complete: boolean;
+}
+
 export interface XtreamContentItem {
     // Core DB fields
     id: number;
@@ -305,6 +311,17 @@ export interface IXtreamDataSource {
         playlistId: string,
         type: StreamType
     ): Promise<XtreamContentItem[]>;
+
+    /**
+     * The first saved movies of a section (`categoryId` null) or of one
+     * category, read ahead of the whole catalog. Null when nothing can be
+     * shown yet: no finished import, no rows, or the parental lock changed.
+     * Only the SQLite data source has it.
+     */
+    getCatalogPreview?(
+        playlistId: string,
+        categoryId: number | null
+    ): Promise<XtreamCatalogPreviewRows | null>;
 
     // =========================================================================
     // Search Operations
