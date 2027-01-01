@@ -81,17 +81,80 @@ describe('EmbeddedMpvReconnectCoordinator', () => {
         ).toBeNull();
     };
 
-    it('never retries a load that has not played yet', () => {
-        coordinator.onUserLoad(state, LIVE);
+    it('retries a load that never played four times over a minute, then stops', () => {
+        coordinator.onUserLoad(state, VOD);
         coordinator.observe(SESSION, state, 'loading', null);
+        const delays: number[] = [];
 
+        for (let attempt = 1; attempt <= 4; attempt++) {
+            const before = Date.now();
+            const info = coordinator.observe(
+                SESSION,
+                state,
+                'error',
+                'loading'
+            );
+            expect(info).toMatchObject({
+                attempt,
+                maxAttempts: 4,
+                starting: true,
+            });
+            delays.push(Date.parse(info?.nextAttemptAt ?? '') - before);
+            jest.advanceTimersByTime(delays[delays.length - 1]);
+            expect(reload).toHaveBeenCalledTimes(attempt);
+            expect(reload).toHaveBeenLastCalledWith(SESSION, VOD);
+            coordinator.observe(SESSION, state, 'loading', 'error');
+        }
+
+        expect(delays).toEqual([5_000, 10_000, 15_000, 30_000]);
         expect(
             coordinator.observe(SESSION, state, 'error', 'loading')
         ).toBeNull();
-        jest.advanceTimersByTime(120_000);
+        jest.advanceTimersByTime(300_000);
+        expect(reload).toHaveBeenCalledTimes(4);
+    });
 
+    it('gives a stream that started late the full budget of a dropped one', () => {
+        coordinator.onUserLoad(state, LIVE);
+        coordinator.observe(SESSION, state, 'loading', null);
+        coordinator.observe(SESSION, state, 'error', 'loading');
+        jest.advanceTimersByTime(5_000);
+        coordinator.observe(SESSION, state, 'loading', 'error');
+        expect(
+            coordinator.observe(SESSION, state, 'playing', 'loading')
+        ).toBeNull();
+
+        expect(coordinator.observe(SESSION, state, 'error', 'playing')).toEqual(
+            {
+                attempt: 1,
+                maxAttempts: EMBEDDED_MPV_RECONNECT_MAX_ATTEMPTS,
+                nextAttemptAt: new Date(Date.now() + 2_000).toISOString(),
+            }
+        );
+    });
+
+    it('ignores the `playing` an engine can report before the first load', () => {
+        // Windows native-view turns mpv's initial `pause` value into it.
+        coordinator.observe(SESSION, state, 'playing', 'idle');
+        coordinator.onUserLoad(state, LIVE);
+        coordinator.observe(SESSION, state, 'loading', 'playing');
+
+        expect(
+            coordinator.observe(SESSION, state, 'error', 'loading')
+        ).toMatchObject({ attempt: 1, maxAttempts: 4, starting: true });
+    });
+
+    it('does not start a stream the user paused or left while it was retried', () => {
+        coordinator.onUserLoad(state, VOD);
+        coordinator.observe(SESSION, state, 'loading', null);
+        coordinator.observe(SESSION, state, 'error', 'loading');
+        coordinator.onUserPause(state);
+
+        expect(
+            coordinator.observe(SESSION, state, 'error', 'error')
+        ).toBeNull();
+        jest.advanceTimersByTime(120_000);
         expect(reload).not.toHaveBeenCalled();
-        expect(state.timer).toBeNull();
     });
 
     it('reloads the last playback after a drop and reports the attempt', () => {

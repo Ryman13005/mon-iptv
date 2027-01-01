@@ -4,6 +4,9 @@
  */
 
 import { ipcMain } from 'electron';
+import type { XtreamCatalogSyncRequest } from '@iptvnator/shared/interfaces';
+import { getDatabase } from '../../database/connection';
+import { catalogSyncWorkerClient } from '../../services/catalog-sync-worker-client';
 import { requestWorkerWithEvents } from './worker-events.utils';
 
 ipcMain.handle(
@@ -62,5 +65,15 @@ ipcMain.handle(
             console.error('Error handling DB_RESTORE_XTREAM_USER_DATA:', error);
             throw error;
         }
+    }
+);
+
+/** Stopping one, for playback, is routine: the caller decides what to report. */
+ipcMain.handle(
+    'DB_SYNC_XTREAM_CATALOG',
+    async (_event, request: XtreamCatalogSyncRequest) => {
+        // The worker opens the database file as it is: see worker-events.
+        await getDatabase();
+        return catalogSyncWorkerClient.sync(request);
     }
 );

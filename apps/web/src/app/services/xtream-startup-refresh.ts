@@ -29,15 +29,12 @@ export async function refreshXtreamPlaylistsOnStartup(
         try {
             const result = await refresh.refreshLive(source);
             if (!result) continue;
-            const { updateDate, recoveryFailed } = result;
-            if (recoveryFailed) failed = true;
-
             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
             window.dispatchEvent(new Event('iptvnator-history-changed'));
             store.dispatch(
                 PlaylistActions.xtreamStartupRefreshCommitted({
                     playlistId: source._id,
-                    updateDate,
+                    updateDate: result.updateDate,
                 })
             );
         } catch {

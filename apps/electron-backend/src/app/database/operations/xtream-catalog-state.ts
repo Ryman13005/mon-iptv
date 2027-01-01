@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     normalizeXtreamContentTypes,
@@ -7,6 +7,7 @@ import {
     XTREAM_CONTENT_TYPES,
     type XtreamCatalogStateCondition,
     type XtreamCatalogStateResult,
+    type XtreamContentType,
     type XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -85,6 +86,28 @@ export function matchesXtreamStartupRefresh(
         ) &&
         previous === condition.previousUpdateDate
     );
+}
+
+export function countSavedContent(
+    db: Pick<AppDatabase, 'select'>,
+    playlistId: string,
+    type: XtreamContentType
+): number {
+    const row = db
+        .select({ count: sql<number>`count(*)` })
+        .from(schema.content)
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
+        )
+        .where(
+            and(
+                eq(schema.categories.playlistId, playlistId),
+                eq(schema.content.type, type)
+            )
+        )
+        .get();
+    return row?.count ?? 0;
 }
 
 export function completeXtreamStartupRefresh(

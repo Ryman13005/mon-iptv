@@ -157,6 +157,7 @@ export class AppComponent implements OnInit {
         this.triggerAutoUpdatePlaylists();
         if (this.runtime.isElectron) {
             this.preloadSeries();
+            this.syncXtreamCatalogs();
         }
         this.store.dispatch(PlaylistActions.loadPlaylists());
         this.translate.setDefaultLang(this.DEFAULT_LANG);
@@ -243,6 +244,17 @@ export class AppComponent implements OnInit {
             .then(({ startSeriesPreload }) => startSeriesPreload(this.injector))
             .catch((error: unknown) =>
                 console.error('Could not prepare the series.', error)
+            );
+    }
+
+    /** Adds the provider's new movies and series, in the background. */
+    private syncXtreamCatalogs(): void {
+        void import('./services/xtream-catalog-sync')
+            .then(({ startXtreamCatalogSync }) =>
+                startXtreamCatalogSync(this.injector)
+            )
+            .catch((error: unknown) =>
+                console.error('Could not start the catalog sync.', error)
             );
     }
 

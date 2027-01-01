@@ -19,6 +19,10 @@ import type {
     XtreamCatalogStateResult,
     XtreamStartupRefreshCondition,
 } from './xtream-content-selection';
+import type {
+    XtreamCatalogSyncRequest,
+    XtreamCatalogSyncResult,
+} from './xtream-catalog-sync.interface';
 import type { XtreamContentPageRequest } from './xtream-content-page.interface';
 import type { ZoomLevelAction } from './zoom-level.util';
 import type {
@@ -1246,6 +1250,10 @@ export interface ElectronBridgeApi {
         playlistId: string,
         type: string
     ) => Promise<ElectronBridgeXtreamContent[]>;
+    /** Absent on builds older than 1.0.5. */
+    dbSyncXtreamCatalog?: (
+        request: XtreamCatalogSyncRequest
+    ) => Promise<XtreamCatalogSyncResult>;
     /** Absent on builds older than 1.0.4: read with `dbGetContent` then. */
     dbGetContentPage?: (
         request: XtreamContentPageRequest

@@ -306,6 +306,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId, type: 'movie' },
     },
     {
+        operation: 'DB_SYNC_XTREAM_CATALOG',
+        args: [{ playlistId, type: 'movie', operationId: 'sync' }],
+        payload: { playlistId, type: 'movie', operationId: 'sync' },
+    },
+    {
         operation: 'DB_GET_CONTENT_PAGE',
         args: [{ playlistId, type: 'movie', limit: 200 }],
         payload: { playlistId, type: 'movie', limit: 200 },

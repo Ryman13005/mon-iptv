@@ -19,7 +19,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import {
+    injectTranslationTick,
+    PlayingVideoQualityService,
+} from '@iptvnator/services';
 import {
     EmbeddedMpvAudioTrack,
     RecordingStartMetadata,
@@ -41,6 +44,10 @@ import type {
 } from '../second-stream/second-stream-open-stream';
 import { embeddedMpvTimelineSegments } from './embedded-mpv-chapter-segments';
 import { EmbeddedMpvControlsAdapter } from './embedded-mpv-controls.adapter';
+import {
+    embeddedMpvErrorLabel,
+    embeddedMpvReconnectLabel,
+} from './embedded-mpv-controls-status';
 import { EmbeddedMpvDockPanelComponent } from './embedded-mpv-dock-panel.component';
 import { EmbeddedMpvDockPanelState } from './embedded-mpv-dock-panels';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
@@ -65,6 +72,7 @@ import {
     subtitleTrackLabel,
     volumeIcon,
 } from './embedded-mpv-format.utils';
+import { embeddedMpvVideoQuality } from './embedded-mpv-video-quality';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 const RECORDING_MESSAGE_DISMISS_DELAY_MS = 5000;
@@ -119,6 +127,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     /** Clean recording stop — the host answers with EPG stop enrichment. */
     readonly recordingStopped = output<RecordingStoppedEvent>();
 
+    private readonly playingQuality = inject(PlayingVideoQualityService);
     private readonly overlayVisibility = inject(
         EmbeddedMpvOverlayVisibilityService
     );
@@ -271,16 +280,10 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         this.translationsTick();
         const session = this.session();
         if (session?.reconnect) {
-            return this.translate.instant('EMBEDDED_MPV.PLAYER.RECONNECTING', {
-                attempt: session.reconnect.attempt,
-                maxAttempts: session.reconnect.maxAttempts,
-            });
+            return embeddedMpvReconnectLabel(session.reconnect, this.translate);
         }
         if (session?.status === 'error') {
-            return (
-                session.error ||
-                this.translate.instant('EMBEDDED_MPV.PLAYER.PLAYBACK_FAILED')
-            );
+            return embeddedMpvErrorLabel(session.error, this.translate);
         }
         if (session?.status === 'ended' && this.isLivePlayback()) {
             return this.translate.instant('EMBEDDED_MPV.PLAYER.STREAM_ENDED');
@@ -704,6 +707,11 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         });
 
         effect(() => {
+            const quality = embeddedMpvVideoQuality(this.session());
+            untracked(() => this.playingQuality.report(this, quality));
+        });
+
+        effect(() => {
             const isFrameCopyEngine = this.isFrameCopyEngine();
             untracked(() => {
                 this.feedback.clear();
@@ -716,6 +724,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     }
 
     ngOnDestroy(): void {
+        this.playingQuality.report(this, null);
         this.shortcuts.detach();
         this.feedback.dispose();
         if (typeof document !== 'undefined') {
@@ -728,8 +737,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         this.clearRecordingMessageTimer();
     }
 
-    onPlayerInteraction(): void {
-        this.legacyInteractions.onPlayerInteraction();
+    onPlayerInteraction(event?: PointerEvent): void {
+        this.legacyInteractions.onPlayerInteraction(event);
     }
 
     onViewportClick(event: MouseEvent): void {

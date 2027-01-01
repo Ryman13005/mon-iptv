@@ -14,7 +14,6 @@ import {
     XTREAM_MAIN_PERFORMANCE_PHASE,
     XtreamCodeActions,
     createPortalRequestFailureEnvelope,
-    normalizeXtreamServerUrl,
     describeXtreamConnectionFailure,
 } from '@iptvnator/shared/interfaces';
 import { emitPortalDebugEvent } from './portal-debug.events';
@@ -28,6 +27,7 @@ import {
     requestWithValidatedRedirects,
     ValidatedAxiosRequestConfig,
 } from '../util/validated-axios';
+import { buildXtreamApiUrl } from '../util/xtream-api-url';
 import {
     HostConnectivityGuardError,
     HostRequestToken,
@@ -47,19 +47,6 @@ export default class XtreamEvents {
     static bootstrapXtreamEvents(): Electron.IpcMain {
         return ipcMain;
     }
-}
-
-function buildXtreamApiUrl(url: string, params: Record<string, string>): URL {
-    const baseUrl = normalizeXtreamServerUrl(url);
-    const apiUrl = new URL(`${baseUrl}/player_api.php`);
-    Object.entries(params).forEach(([key, value]) => {
-        apiUrl.searchParams.append(
-            key,
-            key === 'username' || key === 'password' ? value.trim() : value
-        );
-    });
-
-    return apiUrl;
 }
 
 /**

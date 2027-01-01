@@ -794,7 +794,7 @@ type XtreamContentSource = Record<string, unknown> & {
     stream_id?: string | number;
 };
 
-function toXtreamContentValue(
+export function toXtreamContentValue(
     stream: Record<string, unknown>,
     type: 'live' | 'movie' | 'series',
     categoryMap: Map<number, number>

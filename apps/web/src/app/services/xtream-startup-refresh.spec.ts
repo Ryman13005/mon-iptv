@@ -58,52 +58,47 @@ it.each([true, false])(
     }
 );
 
-it.each([false, true])(
-    'publishes the saved refresh and reports the startup error (recovery error: %s)',
-    async (recoveryFailed) => {
-        const portal = {
-            ...source,
-            _id: 'synthetic-live',
-            serverUrl: 'https://provider.example',
-            username: 'synthetic-user',
-            password: 'synthetic-password',
-            userAgent: 'Synthetic client',
-        };
-        const refreshLive = jest.fn().mockResolvedValue({
-            updateDate: 42,
-            ...(recoveryFailed ? { recoveryFailed: true } : {}),
-        });
-        if (recoveryFailed) refreshLive.mockResolvedValueOnce(false);
-        else refreshLive.mockRejectedValueOnce(new Error('Synthetic offline'));
-        const dispatch = jest.fn();
-        const error = jest.fn();
-        const injector = Injector.create({
-            providers: [
-                {
-                    provide: XtreamStartupRefreshService,
-                    useValue: { refreshLive },
-                },
-                { provide: Store, useValue: { dispatch } },
-                { provide: NotificationService, useValue: { error } },
-            ],
-        });
-        try {
-            await refreshXtreamPlaylistsOnStartup(injector, [source, portal]);
-            expect(refreshLive.mock.calls).toEqual([[source], [portal]]);
-            expect(dispatch).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    playlistId: portal._id,
-                    updateDate: 42,
-                })
-            );
-            expect(error).toHaveBeenCalledWith(
-                'HOME.PLAYLISTS.XTREAM_STARTUP_REFRESH_FAILED'
-            );
-        } finally {
-            injector.destroy();
-        }
+it('goes on after a source that failed, and reports it', async () => {
+    const portal = {
+        ...source,
+        _id: 'synthetic-live',
+        serverUrl: 'https://provider.example',
+        username: 'synthetic-user',
+        password: 'synthetic-password',
+        userAgent: 'Synthetic client',
+    };
+    const refreshLive = jest
+        .fn()
+        .mockResolvedValue({ updateDate: 42 })
+        .mockRejectedValueOnce(new Error('Synthetic offline'));
+    const dispatch = jest.fn();
+    const error = jest.fn();
+    const injector = Injector.create({
+        providers: [
+            {
+                provide: XtreamStartupRefreshService,
+                useValue: { refreshLive },
+            },
+            { provide: Store, useValue: { dispatch } },
+            { provide: NotificationService, useValue: { error } },
+        ],
+    });
+    try {
+        await refreshXtreamPlaylistsOnStartup(injector, [source, portal]);
+        expect(refreshLive.mock.calls).toEqual([[source], [portal]]);
+        expect(dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({
+                playlistId: portal._id,
+                updateDate: 42,
+            })
+        );
+        expect(error).toHaveBeenCalledWith(
+            'HOME.PLAYLISTS.XTREAM_STARTUP_REFRESH_FAILED'
+        );
+    } finally {
+        injector.destroy();
     }
-);
+});
 
 it('does not publish an update superseded before catalog completion', async () => {
     const dispatch = jest.fn();

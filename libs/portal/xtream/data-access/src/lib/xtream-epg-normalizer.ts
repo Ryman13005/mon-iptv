@@ -2,6 +2,7 @@ import {
     EpgItem,
     parseXtreamServerLocalDateTime,
 } from '@iptvnator/shared/interfaces';
+import { keepOneProgrammePerSlot } from './xtream-epg-overlap';
 /**
  * Raw EPG listing from API (before decoding)
  */
@@ -79,7 +80,7 @@ export class XtreamEpgNormalizer {
         serverTimezone: string | undefined,
         fullSchedule: boolean
     ): EpgItem[] {
-        return listings
+        const items = listings
             .map((item, index) => {
                 const startTimestamp = this.parseUnixTimestamp(
                     item.start_timestamp
@@ -135,6 +136,7 @@ export class XtreamEpgNormalizer {
                         right.start_timestamp
                     )
             );
+        return keepOneProgrammePerSlot(items);
     }
 
     normalizeFullEpgItems(

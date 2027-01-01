@@ -15,6 +15,14 @@ export interface XtreamStartupRefreshCondition extends XtreamCatalogStateConditi
     previousUpdateDate: number | null;
 }
 
+/** A reply this short of the saved catalog is a provider hiccup, not news. */
+export function isXtreamCatalogTooShort(
+    incoming: number,
+    saved: number
+): boolean {
+    return incoming === 0 || incoming * 2 < saved;
+}
+
 export interface XtreamCatalogStateResult {
     success: boolean;
     conditionChecked?: true;

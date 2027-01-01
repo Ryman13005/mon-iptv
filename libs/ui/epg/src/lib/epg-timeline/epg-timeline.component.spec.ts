@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { PlayingVideoQualityService } from '@iptvnator/services';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { EpgTimelineComponent } from './epg-timeline.component';
@@ -75,6 +76,19 @@ describe('EpgTimelineComponent', () => {
         setInputs({ programs: [programAt(0, 120, 'Now')] });
         expect(component.renderState()).toBe('ribbon');
         expect(component.emptyStateReason()).toBe('none');
+    });
+
+    it('names the picture quality of the channel on screen', () => {
+        setInputs({ programs: [programAt(0, 120, 'Now')] });
+        fixture.detectChanges();
+        const quality = fixture.nativeElement.querySelector(
+            'app-epg-playing-quality'
+        );
+        expect(quality.textContent).toBe('');
+
+        TestBed.inject(PlayingVideoQualityService).report({}, '720p · 50 fps');
+        fixture.detectChanges();
+        expect(quality.textContent).toBe('720p · 50 fps');
     });
 
     it('shows the loading state regardless of programmes', () => {
@@ -601,8 +615,7 @@ describe('EpgTimelineComponent across midnight', () => {
         const live = timeline.blocks().find((block) => block.when === 'now');
         expect(live).toBeDefined();
         const midpoint =
-            ((live as TimelineBlock).startMs +
-                (live as TimelineBlock).stopMs) /
+            ((live as TimelineBlock).startMs + (live as TimelineBlock).stopMs) /
             2;
         const expectedLeft = Math.max(
             0,

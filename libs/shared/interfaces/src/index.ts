@@ -1,5 +1,6 @@
 export * from './lib/app-update-channel.util';
 export * from './lib/xtream-content-selection';
+export * from './lib/xtream-catalog-sync.interface';
 export * from './lib/xtream-content-page.interface';
 export * from './lib/xtream-history-recovery';
 export type { XtreamCategoryVisibility } from './lib/xtream-category-visibility';

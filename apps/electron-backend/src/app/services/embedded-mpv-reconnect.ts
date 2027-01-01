@@ -13,9 +13,12 @@ import { isEmbeddedMpvSessionGoneError } from './embedded-mpv-session-errors';
  * dead player, so the main process reloads the last user-requested playback
  * with capped exponential backoff. The policy is deliberately narrow:
  *
- * - Only a load that already reached `playing` is retried. A URL that never
- *   worked (404, refused credentials, unsupported container) keeps the manual
- *   Retry; hammering a panel six times with the same bad request helps nobody.
+ * - A load that never reached `playing` gets a shorter, slower budget
+ *   ({@link EMBEDDED_MPV_START_RETRY_DELAYS_MS}, one minute in all). Panels
+ *   that allow one stream at a time answer without a video until the previous
+ *   one is released, which mpv reports as an unknown format or a failed load,
+ *   exactly like an address that will never work. So both are retried a few
+ *   times and then keep the manual Retry.
  * - EOF counts as a loss for live playback — a broadcast never ends on its
  *   own. A movie or episode does, so on VOD only an EOF well before the
  *   known duration counts: mpv reports a connection that the server closed
@@ -53,6 +56,10 @@ export const EMBEDDED_MPV_RECONNECT_MAX_ATTEMPTS = 6;
 export const EMBEDDED_MPV_RECONNECT_BASE_DELAY_MS = 2_000;
 export const EMBEDDED_MPV_RECONNECT_MAX_DELAY_MS = 30_000;
 export const EMBEDDED_MPV_RECONNECT_STABLE_PLAYBACK_MS = 30_000;
+/** Waits before each retry of a load that has not played yet. */
+export const EMBEDDED_MPV_START_RETRY_DELAYS_MS: readonly number[] = [
+    5_000, 10_000, 15_000, 30_000,
+];
 /**
  * A VOD EOF is the end of the file when less than this much remained
  * (seconds, or the ratio of the duration when that is longer): the margin
@@ -70,6 +77,11 @@ export interface EmbeddedMpvReconnectState {
     playback: ResolvedPortalPlayback | null;
     /** Whether that playback reached `playing` at least once. */
     hadPlayed: boolean;
+    /**
+     * The user asked for this playback and it has neither played nor been
+     * paused since: a failure is a failed start, not a dropped stream.
+     */
+    starting: boolean;
     /** Attempts spent on the current outage. */
     attempts: number;
     /** Start of the current uninterrupted `playing` stretch. */
@@ -115,6 +127,7 @@ export function createEmbeddedMpvReconnectState(
         enabled,
         playback: null,
         hadPlayed: false,
+        starting: false,
         attempts: 0,
         playingSince: null,
         attemptInFlight: false,
@@ -188,6 +201,7 @@ export class EmbeddedMpvReconnectCoordinator {
         this.clearTimer(state);
         state.playback = playback;
         state.hadPlayed = false;
+        state.starting = true;
         state.attempts = 0;
         state.playingSince = null;
         state.attemptInFlight = false;
@@ -225,6 +239,7 @@ export class EmbeddedMpvReconnectCoordinator {
     onUserPause(state: EmbeddedMpvReconnectState): void {
         this.cancel(state);
         state.hadPlayed = false;
+        state.starting = false;
     }
 
     /**
@@ -273,6 +288,11 @@ export class EmbeddedMpvReconnectCoordinator {
 
         if (status === 'playing') {
             state.hadPlayed = true;
+            if (state.starting) {
+                // The start has its own budget; a later drop gets a full one.
+                state.starting = false;
+                state.attempts = 0;
+            }
             if (state.playingSince === null) {
                 state.playingSince = now;
             } else if (
@@ -309,6 +329,7 @@ export class EmbeddedMpvReconnectCoordinator {
                 // Disarmed until the stream plays again: reloading a stream
                 // the user paused would resume it without them asking.
                 state.hadPlayed = false;
+                state.starting = false;
             }
             this.cancel(state);
             return null;
@@ -332,11 +353,19 @@ export class EmbeddedMpvReconnectCoordinator {
         state: EmbeddedMpvReconnectState,
         now: number
     ): EmbeddedMpvReconnectInfo | null {
-        if (!state.enabled || state.playback === null || !state.hadPlayed) {
+        const starting = state.starting;
+        if (
+            !state.enabled ||
+            state.playback === null ||
+            (!state.hadPlayed && !starting)
+        ) {
             state.pending = null;
             return null;
         }
-        if (state.attempts >= EMBEDDED_MPV_RECONNECT_MAX_ATTEMPTS) {
+        const maxAttempts = starting
+            ? EMBEDDED_MPV_START_RETRY_DELAYS_MS.length
+            : EMBEDDED_MPV_RECONNECT_MAX_ATTEMPTS;
+        if (state.attempts >= maxAttempts) {
             this.log.warn(
                 `[Embedded MPV][reconnect] session ${sessionId}: giving up after ${state.attempts} attempts`
             );
@@ -344,16 +373,19 @@ export class EmbeddedMpvReconnectCoordinator {
             return null;
         }
 
-        const delay = resolveEmbeddedMpvReconnectDelayMs(state.attempts);
+        const delay = starting
+            ? EMBEDDED_MPV_START_RETRY_DELAYS_MS[state.attempts]
+            : resolveEmbeddedMpvReconnectDelayMs(state.attempts);
         const attempt = state.attempts + 1;
         const playback = this.playbackForReload(state.playback, state);
         state.pending = {
             attempt,
-            maxAttempts: EMBEDDED_MPV_RECONNECT_MAX_ATTEMPTS,
+            maxAttempts,
             nextAttemptAt: new Date(now + delay).toISOString(),
+            ...(starting ? { starting: true } : {}),
         };
         this.log.log(
-            `[Embedded MPV][reconnect] session ${sessionId}: stream lost, attempt ${attempt}/${EMBEDDED_MPV_RECONNECT_MAX_ATTEMPTS} in ${delay} ms`
+            `[Embedded MPV][reconnect] session ${sessionId}: ${starting ? 'start failed' : 'stream lost'}, attempt ${attempt}/${maxAttempts} in ${delay} ms`
         );
         state.timer = setTimeout(() => {
             state.timer = null;
@@ -363,7 +395,10 @@ export class EmbeddedMpvReconnectCoordinator {
                 this.hooks.reload(sessionId, playback);
                 // Only a reload that started can end where it resumed; a
                 // refused one leaves the original EOF, still a drop.
-                state.resumedAtSeconds = playback.startTime ?? null;
+                // A first start resumes nothing: its early EOF is a drop.
+                state.resumedAtSeconds = starting
+                    ? null
+                    : (playback.startTime ?? null);
             } catch (error) {
                 state.attemptInFlight = false;
                 if (isEmbeddedMpvSessionGoneError(error)) {

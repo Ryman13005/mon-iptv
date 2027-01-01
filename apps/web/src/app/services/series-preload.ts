@@ -1,6 +1,5 @@
 import { DestroyRef, type Injector } from '@angular/core';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     XtreamApiService,
     XtreamSeriesCopiesService,
@@ -8,6 +7,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { DatabaseService } from '@iptvnator/services';
 import { Store } from '@ngrx/store';
+import { watchForVideo } from './video-watch';
 
 /** Leaves the start of the app to the page the user opens. */
 export const SERIES_PRELOAD_FIRST_PASS_MS = 15_000;
@@ -19,8 +19,6 @@ export const SERIES_PRELOAD_MAX_AGE_MS = 6 * 60 * 60_000;
 /** Well under the number of copies kept, so preloading never evicts itself. */
 export const SERIES_PRELOAD_LIMIT = 40;
 
-const PLAYER_SELECTOR = 'app-web-player-view, app-embedded-mpv-player';
-
 /**
  * Keeps copies of the recently watched and favourite series up to date while
  * the app is open, one at a time and never during playback, so that opening
@@ -31,7 +29,7 @@ export function startSeriesPreload(injector: Injector): () => void {
     const api = injector.get(XtreamApiService);
     const copies = injector.get(XtreamSeriesCopiesService);
     const xtreamStore = injector.get(XtreamStore);
-    const externalPlayback = injector.get(PORTAL_EXTERNAL_PLAYBACK);
+    const isVideoOpen = watchForVideo(injector);
     const playlists = injector.get(Store).selectSignal(selectAllPlaylistsMeta);
     /** Also remembers answers that left no copy, such as an empty series. */
     const askedAt = new Map<string, number>();
@@ -44,14 +42,8 @@ export function startSeriesPreload(injector: Injector): () => void {
             wake = resolve;
             timer = setTimeout(resolve, ms);
         });
-    // The last external session stays in place after its player is gone.
-    const isExternalPlayerOpen = () => {
-        const status = externalPlayback.activeSession()?.status;
-        return status !== undefined && !['closed', 'error'].includes(status);
-    };
     const isBusy = () =>
-        document.querySelector(PLAYER_SELECTOR) !== null ||
-        isExternalPlayerOpen() ||
+        isVideoOpen() ||
         xtreamStore.isLoadingDetails() ||
         xtreamStore.activeImportSessionId() !== null;
 

@@ -9,6 +9,7 @@ import type {
     XtreamCatalogStateCondition,
     XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
+import { catalogSyncWorkerClient } from '../../services/catalog-sync-worker-client';
 import { databaseWorkerClient } from '../../services/database-worker-client';
 import {
     handleWorkerRequest,
@@ -140,7 +141,8 @@ ipcMain.handle(
 
 ipcMain.handle('DB_CANCEL_OPERATION', async (_event, operationId: string) => {
     try {
-        return await databaseWorkerClient.cancel(operationId);
+        return await (catalogSyncWorkerClient.cancel(operationId) ??
+            databaseWorkerClient.cancel(operationId));
     } catch (error) {
         console.error('Error handling DB_CANCEL_OPERATION:', error);
         throw error;

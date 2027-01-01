@@ -43,6 +43,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_CHECK_XTREAM_CATALOG_CONNECTION',
     'DB_DELETE_ALL_PLAYLISTS',
     'DB_DELETE_XTREAM_CONTENT',
+    'DB_SYNC_XTREAM_CATALOG',
     'DB_RESTORE_XTREAM_USER_DATA',
     'DB_RESTORE_XTREAM_FAVORITES',
     'DB_ADD_FAVORITE',
@@ -90,6 +91,7 @@ export const DB_OPERATION_NAMES = {
     SAVE_CONTENT: 'save-content',
     DELETE_XTREAM_CONTENT: 'delete-xtream-content',
     RESTORE_XTREAM_USER_DATA: 'restore-xtream-user-data',
+    SYNC_XTREAM_CATALOG: 'sync-xtream-catalog',
     DELETE_PLAYLIST: 'delete-playlist',
     DELETE_ALL_PLAYLISTS: 'delete-all-playlists',
 } as const;

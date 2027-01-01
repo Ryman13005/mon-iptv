@@ -251,6 +251,22 @@ describe('withCatalogPreview', () => {
         expect(getCachedCategories).not.toHaveBeenCalled();
     });
 
+    it('has a changed section read again on its next visit', () => {
+        const store = createStore();
+        const ready = { ...LOADING, vod: 'ready' as const };
+
+        // Still being read: the caller has to come back.
+        expect(store.expireCatalog('a', 'vod')).toBe(false);
+        patchState(store, { contentLoadStateByType: ready });
+        expect(store.expireCatalog('another', 'vod')).toBe(true);
+        expect(store.contentLoadStateByType()).toEqual(ready);
+        expect(store.expireCatalog('a', 'vod')).toBe(true);
+        expect(store.contentLoadStateByType()).toEqual({
+            ...LOADING,
+            vod: 'idle',
+        });
+    });
+
     it('keeps waiting when the preview fails', async () => {
         getCatalogPreview.mockRejectedValue(new Error('locked'));
         const store = createStore();

@@ -12,8 +12,8 @@
     [class.embedded-mpv-player--cursor-hidden]="
         !isFrameCopyEngine() && hideCursor()
     "
-    (pointerenter)="onPlayerInteraction()"
-    (pointermove)="onPlayerInteraction()"
+    (pointerenter)="onPlayerInteraction($event)"
+    (pointermove)="onPlayerInteraction($event)"
     (click)="onPlayerInteraction()"
     (dblclick)="onPlayerDblClick($event)"
     (focusin)="onPlayerInteraction()"
@@ -137,6 +137,9 @@
             [class.embedded-mpv-player__controls--panel]="
                 dockPanels.active() !== null
             "
+            [class.embedded-mpv-player__controls--unseekable-live]="
+                isLivePlayback() && !canSeek()
+            "
         >
             @if (dockPanels.active(); as dockPanel) {
                 <app-embedded-mpv-dock-panel
@@ -234,7 +237,7 @@
                     <button
                         mat-icon-button
                         type="button"
-                        class="embedded-mpv-player__control-button"
+                        class="embedded-mpv-player__control-button embedded-mpv-player__seek-button"
                         [disabled]="!canSeek()"
                         (click)="seekBy(-10)"
                         [attr.aria-label]="
@@ -251,7 +254,7 @@
                     <button
                         mat-icon-button
                         type="button"
-                        class="embedded-mpv-player__control-button"
+                        class="embedded-mpv-player__control-button embedded-mpv-player__seek-button"
                         [disabled]="!canSeek()"
                         (click)="seekBy(10)"
                         [attr.aria-label]="

@@ -146,7 +146,10 @@ export class ChannelListItemComponent {
      */
     showProgramDescription(program: EpgProgram, event: MouseEvent): void {
         event.stopPropagation();
-        this.programmeDialog.open(program);
+        this.programmeDialog.open({
+            ...program,
+            channelPlaying: this.selected(),
+        });
     }
 
     /** Guarded click for the reserved (possibly still empty) info slot. */

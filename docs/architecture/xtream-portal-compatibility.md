@@ -389,6 +389,25 @@ and explicit refresh use the same durable persistence invariant.
 
 ## Desktop catalog selection
 
+### Sync movies and series once a day
+
+The same `autoRefresh` preference brings movies and series up to date.
+`xtream-catalog-sync.ts` in the web app starts a minute after launch, runs one
+catalog at a time and never while a video is open: a sync in progress is
+cancelled when one starts, and begins again once it is closed. The date of the
+last completed sync is the app-state key `xtream-catalog-sync:<playlist>:<type>`.
+
+`DB_SYNC_XTREAM_CATALOG` runs in a database worker started for the sync and
+stopped after it (`catalog-sync-worker-client.ts`). The reply is cut into objects
+while it arrives and staged in temporary tables on disk, so neither its size nor
+the comparison reaches the renderer, the main process or the worker that answers
+the open page. Only differences are written, 250 rows per commit at most, and
+unchanged rows keep their IDs. A title moved to another category keeps its row.
+A title the source dropped stays while the history refers to it. Nothing is
+written if the reply is cut short, holds no usable title, or holds less than half
+of the titles already saved. Each commit first checks that the connection and
+the completed import status are still those the sync started with.
+
 ### Refresh live channels on startup
 
 The desktop source editor reuses the per-source `autoRefresh` preference for
@@ -399,26 +418,16 @@ renderer loads the refresh implementation on demand and processes opted-in
 Live TV sources in sequence.
 Before each provider request it skips sources that were removed or whose saved
 connection, opt-in, selection or refresh date changed since they were queued.
-The app can read the saved catalog while the provider responds. It keeps the
-cache if the reply contains no live streams, has invalid stream or category
-IDs, or has a stream referencing a category absent from the response. Category
-IDs and references must be safe integers or whole decimal strings.
-Before replacing live rows, the selected-catalog service waits for source
-activity to finish and rechecks the saved connection, preference and catalog
-selection. The worker checks the connection, preference, live selection and
-previous timestamp again in the transaction that starts invalidation. It drops
-a superseded refresh without touching the saved catalog. If the refresh had
-already prepared history, it keeps any inherited native watch journal. The
-timestamp and catalog completion share a SQLite transaction through the
-playlist write queue. The worker rechecks the full source condition, relinks saved live
-favorites and updates their durable metadata in that transaction.
-A superseded replacement clears its newly written cache and keeps user-state
-recovery for the next catalog load. A successful refresh publishes the
-committed timestamp so an open Xtream view can reread live rows and refresh
-its search without resetting playback. A late history recovery error still
-publishes a retained catalog commit and shows the refresh error. If replacement
-fails after native invalidation starts, open views reread the remaining live
-rows when the source hold is released. The Electron second-stream picker waits
+The channels go through `DB_SYNC_XTREAM_CATALOG`, described above, so the saved
+ones stay usable and only differences are written. Streams and categories with
+invalid IDs, and streams referencing a category absent from the response, are
+left out, as the first import does. When something changed, the startup service
+waits for source activity to finish and commits the refresh timestamp through
+the playlist write queue. The worker rechecks the full source condition, relinks
+saved live favorites and updates their durable metadata in that transaction. The
+committed timestamp lets an open Xtream view reread live rows and refresh its
+search without resetting playback. A failed sync leaves the saved channels as
+they are and shows the refresh error. The Electron second-stream picker waits
 for live replacement before
 reading a source, Favorites or Recently Viewed. An open live picker can show
 the cached channels during the provider fetch and reloads after the replacement
@@ -1122,6 +1131,11 @@ Both runtimes send the EPG actions as silent background requests (no error
 snackbar) through the same per-host connectivity guard as the catalog. Only
 connection-level failures count, so a panel that answers EPG requests slowly
 or with an error status cannot fast-fail playback.
+
+A panel can answer either action with two guides for one channel, or with a
+schedule and its outdated revision a few minutes apart. `xtream-epg-overlap.ts`
+keeps one programme per slot: the guide with the most programmes wins, the other
+fills its gaps, and within a guide the row with the highest id wins.
 
 The local XMLTV parts keep the XMLTV capabilities and stay off in the PWA:
 the `epg_channel_id` fallback and `preferUploadedEpgOverXtream`

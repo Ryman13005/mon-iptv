@@ -12,7 +12,11 @@ import { normalizeDateLocale } from '@iptvnator/pipes';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { differenceInMinutes } from 'date-fns';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import {
+    injectTranslationTick,
+    PlayingVideoQualityService,
+    SettingsStore,
+} from '@iptvnator/services';
 import {
     DialogFooterDirective,
     DialogShellComponent,
@@ -31,6 +35,8 @@ export type EpgItemDialogData = EpgProgram & {
     display_name?: string | null;
     /** Channel logo shown as the body's first block, when there is one. */
     channelLogo?: string | null;
+    /** The channel is the one on screen: show its picture quality. */
+    channelPlaying?: boolean;
     /** State-aware primary action; closes the dialog with this value. */
     primaryAction?: EpgItemDialogAction | null;
     /** Show a "catch-up unavailable" note instead of an action button. */
@@ -57,6 +63,10 @@ export class EpgItemDescriptionComponent {
     private readonly translate = inject(TranslateService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly languageTick = injectTranslationTick();
+    private readonly playingQuality = inject(PlayingVideoQualityService);
+    readonly quality = computed(() =>
+        this.dialogData.channelPlaying ? this.playingQuality.label() : null
+    );
 
     epgProgram: EpgProgram;
     channelName: string | null = null;

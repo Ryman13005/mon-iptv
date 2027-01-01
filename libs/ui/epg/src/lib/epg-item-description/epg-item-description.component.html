@@ -32,6 +32,10 @@
             <span class="epg-dialog__dot"></span>
             <span>{{ epgProgram.category }}</span>
         }
+        @if (quality(); as quality) {
+            <span class="epg-dialog__dot"></span>
+            <span data-testid="epg-dialog-quality">{{ quality }}</span>
+        }
     </div>
 
     @if (epgProgram.desc) {

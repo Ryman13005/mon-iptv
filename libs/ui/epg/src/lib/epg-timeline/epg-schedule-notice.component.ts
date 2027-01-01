@@ -14,6 +14,7 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { EpgPlayingQualityComponent } from '../epg-playing-quality.component';
 
 let nextId = 0;
 
@@ -78,8 +79,9 @@ export class EpgScheduleNoticeComponent {
     }
 }
 
-/** The timeline toolbar's controls: this notice and the kit icon buttons. */
+/** The timeline toolbar's parts: quality, this notice, the kit icon buttons. */
 export const EPG_TIMELINE_TOOLBAR_IMPORTS = [
+    EpgPlayingQualityComponent,
     EpgScheduleNoticeComponent,
     MatIconButton,
 ] as const;

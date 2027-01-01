@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
-import { SettingsStore } from '@iptvnator/services';
+import { PlayingVideoQualityService, SettingsStore } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { EpgItemDescriptionComponent } from './epg-item-description.component';
 
@@ -56,6 +56,21 @@ describe('EpgItemDescriptionComponent', () => {
             '.app-dialog__header'
         );
         expect(header.querySelector('button, [tabindex]')).toBeNull();
+    });
+
+    it('shows the picture quality for the channel on screen only', () => {
+        TestBed.inject(PlayingVideoQualityService).report({}, '720p · 50 fps');
+        const quality = () =>
+            fixture.nativeElement
+                .querySelector('[data-testid="epg-dialog-quality"]')
+                ?.textContent.trim();
+        fixture.detectChanges();
+        expect(quality()).toBeUndefined();
+
+        TestBed.inject(MAT_DIALOG_DATA).channelPlaying = true;
+        fixture = TestBed.createComponent(EpgItemDescriptionComponent);
+        fixture.detectChanges();
+        expect(quality()).toBe('720p · 50 fps');
     });
 
     it('should render epg details in the dialog', () => {

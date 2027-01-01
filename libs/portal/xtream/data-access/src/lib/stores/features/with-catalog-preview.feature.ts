@@ -1,5 +1,11 @@
 import { effect, inject, Signal, untracked } from '@angular/core';
-import { patchState, signalStoreFeature, type, withHooks } from '@ngrx/signals';
+import {
+    patchState,
+    signalStoreFeature,
+    type,
+    withHooks,
+    withMethods,
+} from '@ngrx/signals';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import { XTREAM_DATA_SOURCE } from '../../data-sources/xtream-data-source.interface';
 import type { ContentType } from '../../xtream-state';
@@ -35,6 +41,30 @@ export function withCatalogPreview() {
             >(),
             props: type<PreviewProps>(),
         },
+        withMethods((store) => ({
+            /**
+             * Has the next visit read a section again after its saved rows
+             * changed. Until then the rows in memory stay. Returns false
+             * while the section is still being read.
+             */
+            expireCatalog(
+                playlistId: string,
+                section: 'vod' | 'series'
+            ): boolean {
+                const loadStates = store.contentLoadStateByType();
+                if (store.playlistId() !== playlistId) return true;
+                if (loadStates[section] === 'loading') return false;
+                if (loadStates[section] === 'ready') {
+                    patchState(store, {
+                        contentLoadStateByType: {
+                            ...loadStates,
+                            [section]: 'idle',
+                        },
+                    });
+                }
+                return true;
+            },
+        })),
         withHooks((store) => {
             const dataSource = inject(XTREAM_DATA_SOURCE);
             const logger = createLogger('withCatalogPreview');

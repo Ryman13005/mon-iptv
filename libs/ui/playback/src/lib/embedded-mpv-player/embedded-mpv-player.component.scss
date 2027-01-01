@@ -33,6 +33,7 @@
     );
     --embedded-mpv-controls-height: 64px;
 
+    container-type: inline-size;
     position: relative;
     display: block;
     height: 100%;
@@ -172,7 +173,9 @@
     background: transparent;
 }
 
-.embedded-mpv-player--controls-enabled .embedded-mpv-player__viewport {
+// The video takes the dock's room back while the controls are hidden; the
+// session controller follows the viewport's size with the native view.
+.embedded-mpv-player--controls-visible .embedded-mpv-player__viewport {
     bottom: var(--embedded-mpv-controls-height);
 }
 
@@ -610,6 +613,44 @@
 
 .embedded-mpv-player__feedback {
     color: #fff;
+}
+
+// Beside the channel list the player is narrow in any window. A live stream
+// without a seek range has nothing to scrub, so its bar and the two seek
+// buttons leave their room to the rest instead of being squeezed onto it.
+@container (max-width: 640px) {
+    .embedded-mpv-player__controls {
+        gap: var(--app-space-2);
+        padding-inline: var(--app-space-2);
+    }
+
+    .embedded-mpv-player__controls button[mat-icon-button] {
+        --mat-icon-button-state-layer-size: 40px;
+
+        width: 40px;
+        height: 40px;
+        padding: 8px;
+    }
+
+    .embedded-mpv-player__actions {
+        gap: 0;
+    }
+
+    .embedded-mpv-player__controls--unseekable-live:not(
+        .embedded-mpv-player__controls--panel
+    ) {
+        grid-template-columns: auto minmax(min-content, 1fr) auto;
+
+        .embedded-mpv-player__seek-button,
+        .embedded-mpv-player__timeline > input {
+            display: none;
+        }
+
+        .embedded-mpv-player__time {
+            justify-content: start;
+            white-space: nowrap;
+        }
+    }
 }
 
 @include bp.width-below(compact) {

@@ -59,6 +59,12 @@ import {
 import type { EmbeddedMpvFrameCopyRuntimeMode } from './embedded-mpv-frame-copy-runtime';
 import { normalizeEmbeddedMpvChapters } from './embedded-mpv-chapters.util';
 import {
+    createVideoInfoProbe,
+    type EmbeddedMpvVideoInfoProbe,
+    readVideoInfo,
+    removeVideoInfoProbe,
+} from './embedded-mpv-video-info';
+import {
     EMBEDDED_MPV_EXPERIMENT_ENV,
     isEmbeddedMpvFeatureEnabled,
 } from './embedded-mpv-runtime-policy.util';
@@ -142,6 +148,8 @@ interface EmbeddedMpvRuntimeSession {
     reconnect: EmbeddedMpvReconnectState;
     /** Linux native-view only: the `--include` file carrying the options. */
     optionsFile: string | null;
+    /** Windows native-view only: where its script reports the picture size. */
+    videoInfoProbe: EmbeddedMpvVideoInfoProbe | null;
     /** What `startRecording` was last asked for, until an explicit stop. */
     lastRecordingStart: EmbeddedMpvRecordingStartOptions | null;
     /** Whether the previous refresh reported an active recording. */
@@ -637,10 +645,11 @@ export class EmbeddedMpvNativeService {
             ? Buffer.alloc(0)
             : this.getMainWindowHandle();
         const startedAt = new Date().toISOString();
-        const { addonOptions, optionsFile } = this.prepareSessionOptions(
-            options?.extraOptions ?? [],
-            usesFrameCopyAddon
-        );
+        const { addonOptions, optionsFile, videoInfoProbe } =
+            this.prepareSessionOptions(
+                options?.extraOptions ?? [],
+                usesFrameCopyAddon
+            );
         let sessionId: string;
         try {
             sessionId = addon.createSession(
@@ -654,6 +663,7 @@ export class EmbeddedMpvNativeService {
             );
         } catch (error) {
             removeSessionOptionsFile(optionsFile);
+            removeVideoInfoProbe(videoInfoProbe);
             throw error;
         }
 
@@ -669,6 +679,7 @@ export class EmbeddedMpvNativeService {
                 options?.autoReconnect ?? true
             ),
             optionsFile,
+            videoInfoProbe,
             lastRecordingStart: null,
             lastRecordingActive: false,
             recordingRunningAtLoss: false,
@@ -1057,29 +1068,59 @@ export class EmbeddedMpvNativeService {
      * list directly; the frame-copy adapter sends it over the helper's
      * stdin; Linux native-view runs a separate `mpv --wid` process whose
      * argv is world-readable, so there the list goes into a user-only
-     * config file referenced with `--include`.
+     * config file referenced with `--include`. Windows native-view also gets
+     * the script that reports the picture size; it goes first, so a user's
+     * own `scripts` line still wins.
      */
     private prepareSessionOptions(
         extraOptions: string[],
         usesFrameCopyAddon: boolean
-    ): { addonOptions: string[]; optionsFile: string | null } {
+    ): {
+        addonOptions: string[];
+        optionsFile: string | null;
+        videoInfoProbe: EmbeddedMpvVideoInfoProbe | null;
+    } {
+        if (process.platform === 'win32' && !usesFrameCopyAddon) {
+            const videoInfoProbe = createVideoInfoProbe(
+                this.getSessionOptionsDirectory()
+            );
+            return {
+                addonOptions: videoInfoProbe
+                    ? [`scripts=${videoInfoProbe.script}`, ...extraOptions]
+                    : extraOptions,
+                optionsFile: null,
+                videoInfoProbe,
+            };
+        }
         if (
             process.platform !== 'linux' ||
             usesFrameCopyAddon ||
             extraOptions.length === 0
         ) {
-            return { addonOptions: extraOptions, optionsFile: null };
+            return {
+                addonOptions: extraOptions,
+                optionsFile: null,
+                videoInfoProbe: null,
+            };
         }
+        const optionsFile = writeSessionOptionsFile(
+            this.getSessionOptionsDirectory(),
+            extraOptions
+        );
+        return {
+            addonOptions: [`include=${optionsFile}`],
+            optionsFile,
+            videoInfoProbe: null,
+        };
+    }
+
+    private getSessionOptionsDirectory(): string {
         if (this.sessionOptionsDirectory === null) {
             const root = resolveSessionOptionsRoot(app.getPath('userData'));
             sweepSessionOptionsFiles(root);
             this.sessionOptionsDirectory = resolveSessionOptionsDirectory(root);
         }
-        const optionsFile = writeSessionOptionsFile(
-            this.sessionOptionsDirectory,
-            extraOptions
-        );
-        return { addonOptions: [`include=${optionsFile}`], optionsFile };
+        return this.sessionOptionsDirectory;
     }
 
     disposeSession(sessionId: string): EmbeddedMpvSession | null {
@@ -1109,6 +1150,9 @@ export class EmbeddedMpvNativeService {
             // Native dispose failures must not block registry cleanup or the
             // closed-session broadcast below.
         }
+        // Only now: until the engine is gone its script can still write.
+        removeVideoInfoProbe(session.videoInfoProbe);
+        session.videoInfoProbe = null;
 
         this.sessions.delete(sessionId);
         this.pollFailuresLogged.delete(sessionId);
@@ -1299,6 +1343,13 @@ export class EmbeddedMpvNativeService {
             return null;
         }
         this.reportRejectedOptions(session, snapshot);
+        const videoInfo = readVideoInfo(session.videoInfoProbe);
+        const videoWidth = videoInfo?.width ?? snapshot.videoWidth;
+        const videoHeight = videoInfo?.height ?? snapshot.videoHeight;
+        const stats = {
+            ...snapshot.stats,
+            ...(videoInfo?.fps ? { containerFps: videoInfo.fps } : {}),
+        };
 
         const payload: EmbeddedMpvSession = {
             id: session.id,
@@ -1331,16 +1382,11 @@ export class EmbeddedMpvNativeService {
                     ? snapshot.playbackSpeed
                     : 1,
             aspectOverride: normalizeAspectOverride(snapshot.aspectOverride),
-            ...(typeof snapshot.videoWidth === 'number' &&
-            typeof snapshot.videoHeight === 'number'
-                ? {
-                      videoWidth: snapshot.videoWidth,
-                      videoHeight: snapshot.videoHeight,
-                  }
+            ...(typeof videoWidth === 'number' &&
+            typeof videoHeight === 'number'
+                ? { videoWidth, videoHeight }
                 : {}),
-            ...(snapshot.stats && Object.keys(snapshot.stats).length > 0
-                ? { stats: snapshot.stats }
-                : {}),
+            ...(Object.keys(stats).length > 0 ? { stats } : {}),
             recording: snapshot.recording ?? { active: false },
             startedAt: session.startedAt,
             updatedAt: new Date().toISOString(),

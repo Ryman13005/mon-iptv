@@ -1,3 +1,4 @@
+import { PlayingVideoQualityService } from '@iptvnator/services';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -538,6 +539,55 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
 
         expect(component.controlsVisible()).toBe(false);
         expect(component.menus.audioOpen()).toBe(true);
+    });
+
+    it('reports the picture quality until the player closes', () => {
+        const { fixture, controller } = render('native');
+        const quality = TestBed.inject(PlayingVideoQualityService);
+        expect(quality.label()).toBeNull();
+
+        controller.session.set({
+            ...READY_SESSION,
+            videoWidth: 1280,
+            videoHeight: 720,
+            stats: { containerFps: 50 },
+        });
+        fixture.detectChanges();
+        expect(quality.label()).toBe('720p · 50 fps');
+
+        fixture.destroy();
+        expect(quality.label()).toBeNull();
+    });
+
+    it('gives the dock its room only while the native controls show', () => {
+        jest.useFakeTimers();
+        const { fixture, component } = render('native');
+        const makesRoom = () => {
+            fixture.detectChanges();
+            return root(fixture).classList.contains(
+                'embedded-mpv-player--controls-visible'
+            );
+        };
+        const point = (screenX: number) =>
+            root(fixture).dispatchEvent(
+                new MouseEvent('pointermove', { screenX, screenY: 5 })
+            );
+
+        point(10);
+        expect(makesRoom()).toBe(true);
+        jest.advanceTimersByTime(3000);
+        expect(makesRoom()).toBe(false);
+
+        // The resized video reports a move from a mouse that lies still.
+        point(10);
+        expect(makesRoom()).toBe(false);
+        point(11);
+        expect(makesRoom()).toBe(true);
+
+        jest.advanceTimersByTime(3000);
+        expect(makesRoom()).toBe(false);
+        component.onPlayerInteraction();
+        expect(makesRoom()).toBe(true);
     });
 
     it.each(['frame-copy', 'native'] as const)(

@@ -24,6 +24,7 @@ export class EmbeddedMpvLegacyInteractions {
     private volumeCloseTimer: number | null = null;
     private viewportClickTimer: number | null = null;
     private attached = false;
+    private lastPointer: { x: number; y: number } | null = null;
 
     private readonly onDocumentPointerDown = (event: PointerEvent) => {
         if (!this.deps.isAvailable()) {
@@ -44,7 +45,8 @@ export class EmbeddedMpvLegacyInteractions {
         if (
             playerRoot &&
             !event.composedPath().includes(playerRoot) &&
-            this.isPointerInsidePlayer(event)
+            this.isPointerInsidePlayer(event) &&
+            this.hasPointerMoved(event)
         ) {
             this.revealControls();
         }
@@ -94,8 +96,11 @@ export class EmbeddedMpvLegacyInteractions {
         this.deps.menus.closeAll();
     }
 
-    onPlayerInteraction(): void {
+    onPlayerInteraction(event?: PointerEvent): void {
         if (!this.deps.isAvailable()) {
+            return;
+        }
+        if (event && !this.hasPointerMoved(event)) {
             return;
         }
         this.revealControls();
@@ -207,6 +212,17 @@ export class EmbeddedMpvLegacyInteractions {
                 this.deps.controlsVisible.set(false);
             }
         }, HIDE_CONTROLS_DELAY_MS);
+    }
+
+    /**
+     * The video resizes under the pointer when the controls hide, and the
+     * system then reports a move from a mouse that lies still. Taking it for
+     * one would bring the controls back every time.
+     */
+    private hasPointerMoved({ screenX: x, screenY: y }: PointerEvent): boolean {
+        const last = this.lastPointer;
+        this.lastPointer = { x, y };
+        return last?.x !== x || last.y !== y;
     }
 
     private clearControlsHideTimer(): void {

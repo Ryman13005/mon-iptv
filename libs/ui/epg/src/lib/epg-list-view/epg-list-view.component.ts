@@ -29,6 +29,7 @@ import {
 import { epgTodayKey, followEpgTodayRollover } from '../epg-today';
 import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
 import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
+import { EpgPlayingQualityComponent } from '../epg-playing-quality.component';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import { epgDialogActionFor } from '../epg-timeline/epg-archive.util';
 import {
@@ -69,6 +70,7 @@ type RenderState = 'loading' | 'list' | EpgTimelineEmptyReason;
     imports: [
         DatePipe,
         EpgListViewRowComponent,
+        EpgPlayingQualityComponent,
         EpgTimelineEmptyStateComponent,
         MatIcon,
         MatTooltip,
@@ -299,6 +301,7 @@ export class EpgListViewComponent {
                 ...row.program,
                 channelName: this.channelName(),
                 channelLogo: this.channelLogo(),
+                channelPlaying: true,
                 archiveUrlAvailable: row.canCatchUp,
                 archiveDownloadAvailable:
                     this.archiveDownloadAvailable() &&

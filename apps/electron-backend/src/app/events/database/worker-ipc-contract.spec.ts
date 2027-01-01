@@ -44,6 +44,14 @@ jest.mock('../../services/database-worker-client', () => ({
     },
 }));
 
+jest.mock('../../services/catalog-sync-worker-client', () => ({
+    catalogSyncWorkerClient: {
+        sync: (request: unknown) =>
+            mockWorkerRequest('DB_SYNC_XTREAM_CATALOG', request),
+        cancel: () => null,
+    },
+}));
+
 jest.mock('../../services/source-server-config', () => ({
     readSourceServerConfig: () => ({ instanceId: 'activity-test-instance' }),
 }));

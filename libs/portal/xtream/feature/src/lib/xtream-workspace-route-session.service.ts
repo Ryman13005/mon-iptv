@@ -26,6 +26,7 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { SourceActivityService } from '@iptvnator/services';
+import { rereadExpiredCatalogs } from './xtream-expired-catalogs';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 import {
     getLoadingSection,
@@ -419,9 +420,8 @@ export class XtreamWorkspaceRouteSession {
         cacheScope: XtreamCachedContentScope | null
     ): Promise<void> {
         const playlist = this.xtreamStore.currentPlaylist();
-        const playlistId = this.xtreamStore.playlistId();
 
-        if (!playlist || playlist.id !== playlistId) {
+        if (!playlist || playlist.id !== this.xtreamStore.playlistId()) {
             return;
         }
 
@@ -435,6 +435,7 @@ export class XtreamWorkspaceRouteSession {
             return;
         }
 
+        await rereadExpiredCatalogs(this.xtreamStore, section);
         const sectionLoadState =
             section === 'live' || section === 'vod' || section === 'series'
                 ? this.xtreamStore.contentLoadStateByType()[section]

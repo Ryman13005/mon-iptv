@@ -28,6 +28,7 @@ import { parentPort, workerData } from 'worker_threads';
 import type {
     ContentMetadataPatch,
     VodSourcePin,
+    XtreamCatalogSyncRequest,
     XtreamBackupFavoriteItem,
     XtreamBackupRecentlyViewedItem,
 } from '@iptvnator/shared/interfaces';
@@ -415,6 +416,7 @@ function preRegisterCancellableOperation(
         case 'DB_SAVE_CONTENT':
         case 'DB_DELETE_PLAYLIST':
         case 'DB_DELETE_XTREAM_CONTENT':
+        case 'DB_SYNC_XTREAM_CATALOG':
         case 'DB_RESTORE_XTREAM_USER_DATA':
             break;
         default:
@@ -1136,6 +1138,30 @@ async function executeRequest(
 
                     return result;
                 },
+                preRegisteredState
+            );
+        }
+
+        case 'DB_SYNC_XTREAM_CATALOG': {
+            const payload = message.payload as XtreamCatalogSyncRequest;
+            // Loaded on demand: only the worker started for a sync needs it.
+            const { syncXtreamCatalog } =
+                await import('./xtream-catalog-sync.js');
+
+            return executeTrackedOperation(
+                {
+                    requestId: message.requestId,
+                    operation: DB_OPERATION_NAMES.SYNC_XTREAM_CATALOG,
+                    operationId: payload.operationId,
+                    playlistId: payload.playlistId,
+                },
+                (controller) =>
+                    syncXtreamCatalog(
+                        db,
+                        getWorkerSqlite(),
+                        payload,
+                        controller.control
+                    ),
                 preRegisteredState
             );
         }

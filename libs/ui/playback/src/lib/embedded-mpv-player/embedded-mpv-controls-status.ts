@@ -1,9 +1,40 @@
 import type {
+    EmbeddedMpvReconnectInfo,
     EmbeddedMpvSession,
     EmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
 import type { TranslateService } from '@ngx-translate/core';
 import type { PlayerControlsState } from '../player-controls/player-controls.model';
+
+/**
+ * What mpv reports when the server answered without a video (an empty body,
+ * a text message) or refused the request. Shown raw, neither tells the viewer
+ * anything.
+ */
+const STREAM_NOT_SENT_ERROR =
+    /^(?:unrecognized file format|loading failed)\.?$/i;
+
+export function embeddedMpvReconnectLabel(
+    reconnect: EmbeddedMpvReconnectInfo,
+    translate: TranslateService
+): string {
+    return translate.instant(
+        reconnect.starting
+            ? 'EMBEDDED_MPV.PLAYER.START_RETRYING'
+            : 'EMBEDDED_MPV.PLAYER.RECONNECTING',
+        { attempt: reconnect.attempt, maxAttempts: reconnect.maxAttempts }
+    );
+}
+
+export function embeddedMpvErrorLabel(
+    error: string | undefined,
+    translate: TranslateService
+): string {
+    if (error && STREAM_NOT_SENT_ERROR.test(error.trim())) {
+        return translate.instant('EMBEDDED_MPV.PLAYER.STREAM_NOT_SENT');
+    }
+    return error || translate.instant('EMBEDDED_MPV.PLAYER.PLAYBACK_FAILED');
+}
 
 export function mapEmbeddedMpvControlsStatus(
     support: EmbeddedMpvSupport | null,
@@ -34,12 +65,9 @@ export function mapEmbeddedMpvControlsStatus(
         // the attempt count reads better than the underlying mpv error.
         return {
             status: 'loading',
-            statusMessage: translate.instant(
-                'EMBEDDED_MPV.PLAYER.RECONNECTING',
-                {
-                    attempt: session.reconnect.attempt,
-                    maxAttempts: session.reconnect.maxAttempts,
-                }
+            statusMessage: embeddedMpvReconnectLabel(
+                session.reconnect,
+                translate
             ),
         };
     }
@@ -74,9 +102,7 @@ export function mapEmbeddedMpvControlsStatus(
         case 'error':
             return {
                 status: 'error',
-                statusMessage:
-                    session.error ||
-                    translate.instant('EMBEDDED_MPV.PLAYER.PLAYBACK_FAILED'),
+                statusMessage: embeddedMpvErrorLabel(session.error, translate),
             };
     }
 }

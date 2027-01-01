@@ -1,34 +1,26 @@
 import { inject, Injectable } from '@angular/core';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from './database-electron.service';
 import { ParentalLockService } from './parental-lock';
+import { PlaylistsService } from './playlists.service';
 import { SourceActivityService } from './source-activity.service';
 import {
     matchesXtreamStartupSource,
     XtreamCatalogCommitService,
 } from './xtream-catalog-commit.service';
-import { XtreamCatalogFetchService } from './xtream-catalog-fetch.service';
-import {
-    XtreamSelectedCatalogRefreshService,
-    type XtreamStartupRefreshResult,
-} from './xtream-selected-catalog-refresh.service';
+import { XtreamPendingRestoreService } from './xtream-pending-restore.service';
 
-function parseProviderId(value: unknown): number {
-    const id =
-        typeof value === 'string' && /^-?\d+$/.test(value.trim())
-            ? Number(value)
-            : value;
-    return typeof id === 'number' && Number.isSafeInteger(id) ? id : NaN;
-}
+export type XtreamStartupRefreshResult = false | { updateDate: number };
 
 @Injectable({ providedIn: 'root' })
 export class XtreamStartupRefreshService {
     private readonly db = inject(DatabaseService);
     private readonly commit = inject(XtreamCatalogCommitService);
-    private readonly fetcher = inject(XtreamCatalogFetchService);
-    private readonly refresh = inject(XtreamSelectedCatalogRefreshService);
     private readonly activity = inject(SourceActivityService);
     private readonly locks = inject(ParentalLockService);
+    private readonly pending = inject(XtreamPendingRestoreService);
+    private readonly playlists = inject(PlaylistsService);
     private readonly publishedUpdates = new Map<string, number>();
 
     private readonly removedLiveCategories = new Map<string, Set<number>>();
@@ -48,74 +40,64 @@ export class XtreamStartupRefreshService {
         );
     }
 
+    /**
+     * Writes only what differs from the saved channels, so they stay usable
+     * all along. Resolves to false when there is nothing new to show.
+     */
     async refreshLive(
         playlist: PlaylistMeta
     ): Promise<XtreamStartupRefreshResult> {
+        const { _id: id } = playlist;
         await this.locks.initialize();
         if (!this.locks.locksReadable()) {
             throw new Error('Could not read parental locks for the refresh.');
         }
-
-        // Keep the saved catalog available while the provider responds.
-        const current = await this.commit.readCurrentOrNull(playlist._id);
-        if (!matchesXtreamStartupSource(playlist, current)) return false;
-        const categories = await this.fetcher.categories(current, 'live');
-        const contentSource = await this.commit.readCurrentOrNull(playlist._id);
-        if (!matchesXtreamStartupSource(playlist, contentSource)) return false;
-        const content = await this.fetcher.content(contentSource, 'live');
-        const categoryIds = new Set(
-            categories.map((category) => parseProviderId(category?.category_id))
-        );
-        if (
-            categoryIds.has(NaN) ||
-            categories.some(
-                (category) => typeof category?.category_name !== 'string'
-            ) ||
-            content.length === 0 ||
-            content.some(
-                (stream) =>
-                    !(parseProviderId(stream?.['stream_id']) > 0) ||
-                    !categoryIds.has(parseProviderId(stream['category_id']))
-            )
-        ) {
-            throw new Error('The source did not return a usable live catalog.');
+        if (!(await this.isCurrent(playlist)) || this.pending.getOrThrow(id)) {
+            return false;
         }
 
-        // A route can finish loading its saved channels during the fetch.
-        // Let it finish reading before the shared replacement takes its hold.
-        while (this.activity.isBusy(playlist._id) || this.refresh.progress()) {
-            await new Promise<void>((resolve) => {
-                const unsubscribe = this.activity.onRelease(() => {
-                    unsubscribe();
-                    resolve();
-                });
+        const before = await this.readCategoryIds(id);
+        try {
+            const result = await window.electron.dbSyncXtreamCatalog?.({
+                playlistId: id,
+                type: 'live',
+                operationId: crypto.randomUUID(),
+                lockedCategoryXtreamIds: this.locks.lockedXtreamIds(id, 'live'),
             });
+            if (!result?.changed) return false;
+        } catch (error) {
+            // A source edited or removed meanwhile is no failed refresh.
+            if (!(await this.isCurrent(playlist))) return false;
+            throw error;
         }
-        const removed = new Set<number>();
-        const refreshed = await this.refresh.refreshLiveOnStartup(
+
+        // A route may still be reading the channels saved before. Announced
+        // once it has finished, the new ones are read after them.
+        return this.activity.runWhenIdle(id, async () => {
+            const updateDate = await firstValueFrom(
+                this.playlists.completeXtreamStartupRefresh(playlist)
+            );
+            if (updateDate === false) return false;
+            const after = new Set(await this.readCategoryIds(id));
+            this.publishedUpdates.set(id, updateDate);
+            this.removedLiveCategories.set(
+                id,
+                new Set(before.filter((localId) => !after.has(localId)))
+            );
+            this.activity.notifyLiveCatalogReplacement(id);
+            return { updateDate };
+        });
+    }
+
+    private async isCurrent(playlist: PlaylistMeta): Promise<boolean> {
+        return matchesXtreamStartupSource(
             playlist,
-            { type: 'live', categories, content },
-            async () => {
-                const rows = await this.db.getAllXtreamCategories(
-                    playlist._id,
-                    'live'
-                );
-                const retained: [number, number][] = [];
-                for (const row of rows) {
-                    if (categoryIds.has(row.xtream_id)) {
-                        retained.push([row.xtream_id, row.id]);
-                    } else {
-                        removed.add(row.id);
-                    }
-                }
-                return retained;
-            }
+            await this.commit.readCurrentOrNull(playlist._id)
         );
-        if (refreshed !== false) {
-            this.publishedUpdates.set(playlist._id, refreshed.updateDate);
-            this.removedLiveCategories.set(playlist._id, removed);
-            this.activity.notifyLiveCatalogReplacement(playlist._id);
-        }
-        return refreshed;
+    }
+
+    private async readCategoryIds(playlistId: string): Promise<number[]> {
+        const rows = await this.db.getAllXtreamCategories(playlistId, 'live');
+        return rows.map((row) => row.id);
     }
 }

@@ -322,6 +322,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, 'movie'],
     },
     {
+        method: 'dbSyncXtreamCatalog',
+        args: [{ playlistId, type: 'movie', operationId: 'sync' }],
+        channel: 'DB_SYNC_XTREAM_CATALOG',
+        forwardedArgs: [{ playlistId, type: 'movie', operationId: 'sync' }],
+    },
+    {
         method: 'dbGetContentPage',
         args: [{ playlistId, type: 'movie', limit: 200 }],
         channel: 'DB_GET_CONTENT_PAGE',

@@ -114,7 +114,7 @@ test('refreshes opted-in Xtream live channels on restart and keeps the saved cat
         let dialog = await openSourceEditor(app.mainWindow, title);
         await expect(
             dialog.getByRole('checkbox', {
-                name: 'Refresh live channels on startup',
+                name: 'Refresh live channels on startup, movies and series once a day',
             })
         ).not.toBeChecked();
         await updateSourceDialog(dialog, { autoRefresh: true });
@@ -269,7 +269,7 @@ test('refreshes opted-in Xtream live channels on restart and keeps the saved cat
         dialog = await openSourceEditor(app.mainWindow, title);
         await expect(
             dialog.getByRole('checkbox', {
-                name: 'Refresh live channels on startup',
+                name: 'Refresh live channels on startup, movies and series once a day',
             })
         ).toBeChecked();
         await updateSourceDialog(dialog, { autoRefresh: false });
@@ -281,7 +281,7 @@ test('refreshes opted-in Xtream live channels on restart and keeps the saved cat
         dialog = await openSourceEditor(app.mainWindow, title);
         await expect(
             dialog.getByRole('checkbox', {
-                name: 'Refresh live channels on startup',
+                name: 'Refresh live channels on startup, movies and series once a day',
             })
         ).not.toBeChecked();
         expect(catalogActions(provider.actions)).toEqual([]);

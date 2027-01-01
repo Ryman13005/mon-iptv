@@ -221,7 +221,10 @@ describe('ChannelListItemComponent', () => {
         fixture.nativeElement.querySelector('.program-info-button').click();
 
         expect(programmeDialog.open).toHaveBeenCalledTimes(1);
-        expect(programmeDialog.open).toHaveBeenCalledWith(program);
+        expect(programmeDialog.open).toHaveBeenCalledWith({
+            ...program,
+            channelPlaying: false,
+        });
     });
 
     it('keeps an inert info slot while the row has no programme', () => {

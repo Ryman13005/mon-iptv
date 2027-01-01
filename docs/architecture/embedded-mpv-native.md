@@ -225,9 +225,11 @@ not a normal DOM element. Do not place critical Angular overlays on top of that
 video viewport and expect CSS `z-index` to win. Native-view controls use a
 compositor-safe dock below the viewport instead of a true overlay.
 
-The native-view dock has a stable reserved height while embedded controls are
-enabled. Controls fade in and out inside that fixed dock, so normal show/hide
-behavior does not resize the native MPV viewport or make the video jump. Volume
+The native-view dock reserves its height only while the controls show. Once they
+hide, the viewport takes that room back and the session controller resizes the
+native MPV view with it, so no empty band stays under the picture. That resize
+can report a pointer move from a mouse that lies still; the legacy interactions
+ignore moves that keep the same screen position. Volume
 and audio-track panels replace the default transport controls inside the same
 dock and provide a back button to return to the default controls. Popovers and
 menus must stay inside that dock unless the native layering strategy changes.
@@ -705,8 +707,14 @@ mpv properties at session init and map them into their session snapshot:
 The resolution row has a different source: it comes from `dwidth`/`dheight` on
 `EmbeddedMpvSession.videoWidth`/`videoHeight`, which **only the frame-copy
 helper observes** (it needs them to size its frames anyway). The native-view
-backends report no size, so a future shared-controls dock there would show
-every row except resolution until they observe those two properties too.
+addons report no size. On Windows each session therefore loads a small mpv
+script (`embedded-mpv-video-info.ts`) that writes `video-params` and
+`container-fps` to a file beside the session options; the service reads it with
+each snapshot into `videoWidth`/`videoHeight` and `stats.containerFps`, and
+removes both files on dispose. The player turns them into a label such as
+"720p · 50 fps" (`PlayingVideoQualityService`), shown under the channel name in
+the programme panel and in the programme dialog of the channel on screen. macOS
+and Linux native-view still show no resolution.
 
 `video-format` and `audio-codec-name` are used rather than `video-codec` /
 `audio-codec`: the popover wants `h264` and `aac`, not
@@ -775,7 +783,7 @@ measured per-second delivery jitter; lower targets brought no lasting gain.
 Rules:
 
 - **TS only.** HLS (`file-format` `hls`) is excluded on purpose. Its cache
-  ends at the newest *complete* segment; leaving 3 s there drains the buffer
+  ends at the newest _complete_ segment; leaving 3 s there drains the buffer
   long before the next segment (often ~10 s) arrives. That is a worse
   `live_start_index=-1`, which in Embedded MPV stalled on every segment, each
   followed by `restarting audio after underrun`, A/V resync and dropped
@@ -911,9 +919,15 @@ before the known duration. It is driven by
 captured per session from `Settings.embeddedMpvAutoReconnect` (default on;
 mirrored as `EMBEDDED_MPV_AUTO_RECONNECT`). The policy is deliberately narrow:
 
-- Only a load that already reached `playing` is retried. A URL that never
-  worked (404, refused credentials, unsupported container) keeps the manual
-  Retry instead of hammering the panel six times with the same request. The
+- A load that never reached `playing` has its own, shorter budget: four
+  attempts after 5, 10, 15 and 30 s
+  (`EMBEDDED_MPV_START_RETRY_DELAYS_MS`). A panel that allows one stream at a
+  time answers the next one without a video until it has released the previous
+  one, and mpv reports that as `unrecognized file format` (empty or text body)
+  or `loading failed` (HTTP error), exactly like an address that never works;
+  hence a few slow attempts, then the manual Retry. The info carries
+  `starting: true`, and the renderer shows its own line for it. The first
+  `playing` ends that budget, so a later drop gets a full one. The
   Linux `mpv --wid` path keeps a freshly spawned process at `loading` until
   its poller sees a decoded `time-pos`, so a URL that never opens is never
   counted as played there either; the poller also reads `eof-reached` over
@@ -931,7 +945,7 @@ mirrored as `EMBEDDED_MPV_AUTO_RECONNECT`). The policy is deliberately narrow:
   nothing, so the original EOF keeps its backoff.
   With the setting off, an early EOF stays a plain `ended`.
 - Backoff is 2 s, 4 s, 8 s, 16 s, 30 s, 30 s, at most six attempts per
-  outage. The budget resets only after 30 s of uninterrupted `playing`, so a
+  outage of a stream that had played. The budget resets only after 30 s of uninterrupted `playing`, so a
   stream that flaps every few seconds runs out of attempts instead of being
   retried forever.
 - A user-driven `loadPlayback`, `paused`/`idle`, dispose, and shutdown cancel
@@ -975,10 +989,12 @@ adapter does so optimistically before the helper confirms), which is what
 lets a failed attempt always be observed as `loading` → loss and never as
 loss → loss. While an attempt is scheduled or in flight the session carries
 `EmbeddedMpvSession.reconnect` (`attempt`, `maxAttempts`, `nextAttemptAt`);
-the renderer shows "Reconnecting… attempt N of M" in the error overlay and,
+the renderer shows "Reconnecting… attempt N of M" (for a start, "The provider
+is not sending the video yet…") in the error overlay and,
 for shared controls, as a `loading` status message, keeps Retry available
 (it disposes the session, which cancels the timer), and never schedules
-anything itself. A live stream that sits at `ended` with no reconnect in
+anything itself. `embeddedMpvErrorLabel` replaces mpv's two messages for a
+video that never arrived with a readable one. A live stream that sits at `ended` with no reconnect in
 progress (the budget is spent, or the setting is off) is shown as "The live
 stream ended." with Retry — for shared controls as an `error` status — since
 the plain `ended` state otherwise looks like a paused player. A recording that

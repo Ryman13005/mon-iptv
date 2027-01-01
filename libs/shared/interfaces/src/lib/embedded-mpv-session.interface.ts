@@ -115,6 +115,8 @@ export interface EmbeddedMpvRecordingState {
 export interface EmbeddedMpvStreamStats {
     /** mpv `estimated-vf-fps` — the measured, not the container, rate. */
     fps?: number;
+    /** mpv `container-fps` — the rate the stream declares. */
+    containerFps?: number;
     /** mpv `video-bitrate` / `audio-bitrate`, in bits per second. */
     videoBitrateBps?: number;
     audioBitrateBps?: number;
@@ -174,6 +176,7 @@ export interface EmbeddedMpvSession {
     error?: string;
     /**
      * Present while the main process is waiting to reload a dropped stream
+     * (or one that failed to start)
      * or has such a reload in flight; absent once playback is back or the
      * attempts are exhausted. Display only — the renderer never schedules.
      */
@@ -187,4 +190,6 @@ export interface EmbeddedMpvReconnectInfo {
     maxAttempts: number;
     /** ISO timestamp at which the scheduled attempt fires. */
     nextAttemptAt: string;
+    /** The playback has not started yet, as opposed to a dropped stream. */
+    starting?: boolean;
 }

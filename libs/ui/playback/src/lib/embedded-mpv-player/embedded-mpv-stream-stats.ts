@@ -27,7 +27,7 @@ export function toPlayerStreamStats(
         width: positiveOrNull(session.videoWidth),
         height: positiveOrNull(session.videoHeight),
         fps: finiteOrNull(stats?.fps),
-        nominalFps: null,
+        nominalFps: finiteOrNull(stats?.containerFps),
         streamBitrateBps: null,
         videoBitrateBps: finiteOrNull(stats?.videoBitrateBps),
         audioBitrateBps: finiteOrNull(stats?.audioBitrateBps),

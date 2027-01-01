@@ -392,6 +392,7 @@ export class EpgTimelineComponent {
                 ...block.program,
                 channelName: this.channelName(),
                 channelLogo: this.channelLogo(),
+                channelPlaying: true,
                 archiveUrlAvailable: canCatchUp,
                 archiveDownloadAvailable:
                     this.archiveDownloadAvailable() &&
@@ -457,9 +458,7 @@ export class EpgTimelineComponent {
     }
 
     private commitDay(dayKey: string): void {
-        if (dayKey === this.viewDayKey()) {
-            return;
-        }
+        if (dayKey === this.viewDayKey()) return;
         this.viewDayKey.set(dayKey);
         this.selectedDateChange.emit(dayKey);
     }

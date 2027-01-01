@@ -106,6 +106,7 @@ import type {
     StreamProbeHeaders,
     VodSourcePin,
     XtreamCategory,
+    XtreamCatalogSyncRequest,
     XtreamContentPageRequest,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -1029,6 +1030,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_HAS_CONTENT', playlistId, type),
     dbGetContent: (playlistId: string, type: string) =>
         ipcRenderer.invoke('DB_GET_CONTENT', playlistId, type),
+    dbSyncXtreamCatalog: (request: XtreamCatalogSyncRequest) =>
+        ipcRenderer.invoke('DB_SYNC_XTREAM_CATALOG', request),
     dbGetContentPage: (request: XtreamContentPageRequest) =>
         ipcRenderer.invoke('DB_GET_CONTENT_PAGE', request),
     dbSaveContent: (

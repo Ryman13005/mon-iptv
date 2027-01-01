@@ -802,6 +802,48 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['vod', ['vod']],
+        ['series', ['series']],
+        ['actor', ['vod', 'series']],
+        ['live', []],
+        ['search', []],
+    ])(
+        'rereads the expired catalogs that the %s section needs, once',
+        async (section, expected) => {
+            router.url = `/workspace/xtreams/${PLAYLIST_ID}/live`;
+            xtreamStore.checkPortalStatus.mockImplementation(async () => {
+                portalStatus.set('active');
+                return 'active';
+            });
+            TestBed.inject(XtreamWorkspaceRouteSession);
+            await flushEffects();
+            await flushEffects();
+            expect(isContentInitialized()).toBe(true);
+            xtreamStore.hydrateCachedContent.mockClear();
+
+            contentLoadStateByType.set({
+                live: 'ready',
+                vod: 'idle',
+                series: 'idle',
+            });
+            router.url = `/workspace/xtreams/${PLAYLIST_ID}/${section}`;
+            for (const id of [1, 2]) {
+                routerEvents.next(
+                    new NavigationEnd(id, router.url, router.url)
+                );
+                await flushEffects();
+                await flushEffects();
+            }
+
+            expect(
+                xtreamStore.hydrateCachedContent.mock.calls.map(
+                    ([type]) => type
+                )
+            ).toEqual(expected);
+        }
+    );
+
     it('preserves the selected live category during query-only search navigation', async () => {
         router.url = `/workspace/xtreams/${PLAYLIST_ID}/live`;
         currentPlaylist.set(XTREAM_PLAYLIST);

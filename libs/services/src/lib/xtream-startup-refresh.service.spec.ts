@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { of } from 'rxjs';
 import { DatabaseService } from './database-electron.service';
 import { ParentalLockService } from './parental-lock';
+import { PlaylistsService } from './playlists.service';
 import { SourceActivityService } from './source-activity.service';
 import { XtreamCatalogCommitService } from './xtream-catalog-commit.service';
-import { XtreamCatalogFetchService } from './xtream-catalog-fetch.service';
-import { XtreamSelectedCatalogRefreshService } from './xtream-selected-catalog-refresh.service';
+import { XtreamPendingRestoreService } from './xtream-pending-restore.service';
 import { XtreamStartupRefreshService } from './xtream-startup-refresh.service';
 
 const source: PlaylistMeta = {
@@ -18,90 +19,89 @@ const source: PlaylistMeta = {
     count: 0,
     importDate: '2026-01-01',
 };
-const categories = [{ category_id: '4', category_name: 'News', parent_id: 0 }];
-const content = [{ category_id: '4', stream_id: 42, name: 'Test channel' }];
+const synced = { status: 'synced', added: 1, updated: 0, removed: 0 };
 
 describe('Xtream startup refresh', () => {
     let service: XtreamStartupRefreshService;
     let activity: SourceActivityService;
+    let replaced: jest.Mock;
     const db = { getAllXtreamCategories: jest.fn() };
-    const locksReadable = jest.fn(() => true);
-    const fetcher = { categories: jest.fn(), content: jest.fn() };
+    const locksReadable = jest.fn();
     const commit = { readCurrentOrNull: jest.fn() };
-    const refresh = { refreshLiveOnStartup: jest.fn(), progress: () => null };
+    const pending = { getOrThrow: jest.fn() };
+    const playlists = { completeXtreamStartupRefresh: jest.fn() };
+    const sync = jest.fn();
+    const originalElectron = window.electron;
 
     beforeEach(() => {
-        locksReadable.mockReturnValue(true);
+        locksReadable.mockReset().mockReturnValue(true);
         commit.readCurrentOrNull.mockReset().mockResolvedValue(source);
+        pending.getOrThrow.mockReset().mockReturnValue(null);
+        playlists.completeXtreamStartupRefresh
+            .mockReset()
+            .mockReturnValue(of(42));
         db.getAllXtreamCategories
             .mockReset()
             .mockResolvedValue([{ id: 11, xtream_id: 4 }]);
-        fetcher.categories.mockReset().mockResolvedValue(categories);
-        fetcher.content.mockReset().mockResolvedValue(content);
-        refresh.refreshLiveOnStartup
-            .mockReset()
-            .mockImplementation(
-                async (_source, _catalog, capturePreviousCategories) => {
-                    await capturePreviousCategories();
-                    return { updateDate: 42 };
-                }
-            );
+        sync.mockReset().mockResolvedValue({ ...synced, changed: true });
+        window.electron = {
+            dbSyncXtreamCatalog: sync,
+        } as unknown as typeof window.electron;
         TestBed.configureTestingModule({
             providers: [
                 { provide: DatabaseService, useValue: db },
                 { provide: XtreamCatalogCommitService, useValue: commit },
-                { provide: XtreamCatalogFetchService, useValue: fetcher },
-                {
-                    provide: XtreamSelectedCatalogRefreshService,
-                    useValue: refresh,
-                },
+                { provide: XtreamPendingRestoreService, useValue: pending },
+                { provide: PlaylistsService, useValue: playlists },
                 {
                     provide: ParentalLockService,
                     useValue: {
                         initialize: async () => undefined,
                         locksReadable,
+                        lockedXtreamIds: () => [7],
                     },
                 },
             ],
         });
         activity = TestBed.inject(SourceActivityService);
+        replaced = jest.fn();
+        activity.liveCatalogReplacements$.subscribe(replaced);
         service = TestBed.inject(XtreamStartupRefreshService);
     });
 
-    it('fetches Live TV while a routed reader holds the source and waits to replace it', async () => {
-        const release = activity.begin([source._id]);
-        const replaced = jest.fn();
-        const subscription =
-            activity.liveCatalogReplacements$.subscribe(replaced);
-        let didFetch!: () => void;
-        const fetched = new Promise<void>((resolve) => {
-            didFetch = resolve;
-        });
-        fetcher.content.mockImplementation(async () => {
-            didFetch();
-            return content;
-        });
+    afterEach(() => {
+        window.electron = originalElectron;
+    });
 
+    it('updates Live TV in place and announces the committed timestamp', async () => {
+        await expect(service.refreshLive(source)).resolves.toEqual({
+            updateDate: 42,
+        });
+        expect(sync).toHaveBeenCalledWith({
+            playlistId: source._id,
+            type: 'live',
+            operationId: expect.any(String),
+            lockedCategoryXtreamIds: [7],
+        });
+        expect(playlists.completeXtreamStartupRefresh).toHaveBeenCalledWith(
+            source
+        );
+        expect(service.matchesUpdate(source._id, 42)).toBe(true);
+        expect(replaced.mock.calls).toEqual([[[source._id, undefined]]]);
+        expect(activity.isBusy(source._id)).toBe(false);
+    });
+
+    it('updates while a route reads the source, and announces after it', async () => {
+        const release = activity.begin([source._id]);
         const result = service.refreshLive(source);
-        await fetched;
-        await Promise.resolve();
-        expect(fetcher.categories).toHaveBeenCalledWith(source, 'live');
-        expect(fetcher.content).toHaveBeenCalledWith(source, 'live');
-        expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(sync).toHaveBeenCalledTimes(1);
+        expect(playlists.completeXtreamStartupRefresh).not.toHaveBeenCalled();
         expect(replaced).not.toHaveBeenCalled();
+
         release();
         await expect(result).resolves.toEqual({ updateDate: 42 });
-        subscription.unsubscribe();
-        expect(replaced).toHaveBeenCalledWith([source._id, undefined]);
-        expect(refresh.refreshLiveOnStartup).toHaveBeenCalledWith(
-            source,
-            {
-                type: 'live',
-                categories,
-                content,
-            },
-            expect.any(Function)
-        );
+        expect(replaced).toHaveBeenCalledTimes(1);
     });
 
     it.each([
@@ -119,60 +119,41 @@ describe('Xtream startup refresh', () => {
         async (_scenario, current) => {
             commit.readCurrentOrNull.mockResolvedValue(current);
             await expect(service.refreshLive(source)).resolves.toBe(false);
-            expect(fetcher.categories).not.toHaveBeenCalled();
-            expect(fetcher.content).not.toHaveBeenCalled();
-            expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
+            expect(sync).not.toHaveBeenCalled();
         }
     );
 
-    it('stops after fetching categories if the source connection changed', async () => {
-        fetcher.categories.mockImplementationOnce(async () => {
-            commit.readCurrentOrNull.mockResolvedValue({
-                ...source,
-                username: 'changed',
-            });
-            return categories;
-        });
+    it('leaves a source with a pending restore to its import', async () => {
+        pending.getOrThrow.mockReturnValue({});
         await expect(service.refreshLive(source)).resolves.toBe(false);
-        expect(fetcher.categories).toHaveBeenCalledTimes(1);
-        expect(fetcher.content).not.toHaveBeenCalled();
-        expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
+        expect(sync).not.toHaveBeenCalled();
     });
 
-    it('does not notify live catalog readers if no replacement was committed', async () => {
-        refresh.refreshLiveOnStartup.mockResolvedValueOnce(false);
-        const replaced = jest.fn();
-        const subscription =
-            activity.liveCatalogReplacements$.subscribe(replaced);
+    it.each(['synced', 'kept', 'skipped'])(
+        'announces nothing when no channel changed (%s)',
+        async (status) => {
+            sync.mockResolvedValue({ ...synced, status, changed: false });
+            await expect(service.refreshLive(source)).resolves.toBe(false);
+            expect(
+                playlists.completeXtreamStartupRefresh
+            ).not.toHaveBeenCalled();
+            expect(replaced).not.toHaveBeenCalled();
+        }
+    );
+
+    it('announces nothing when the source was edited before the commit', async () => {
+        playlists.completeXtreamStartupRefresh.mockReturnValue(of(false));
         await expect(service.refreshLive(source)).resolves.toBe(false);
-        subscription.unsubscribe();
         expect(replaced).not.toHaveBeenCalled();
     });
 
-    it('publishes the committed timestamp and catalog revision after a recovery failure', async () => {
-        refresh.refreshLiveOnStartup.mockResolvedValueOnce({
-            updateDate: 42,
-            recoveryFailed: true,
-        });
-        await expect(service.refreshLive(source)).resolves.toEqual({
-            updateDate: 42,
-            recoveryFailed: true,
-        });
-        expect(service.matchesUpdate(source._id, 42)).toBe(true);
-        expect(activity.liveCatalogRevision(source._id)).toBe(1);
-    });
-
-    it('retains live category rows by provider ID and records removed IDs', async () => {
-        db.getAllXtreamCategories.mockResolvedValue([
-            { id: 11, xtream_id: 4 },
-            { id: 22, xtream_id: 7 },
-        ]);
-        refresh.refreshLiveOnStartup.mockImplementationOnce(
-            async (_source, _catalog, readRetainedCategoryIds) => {
-                expect(await readRetainedCategoryIds()).toEqual([[4, 11]]);
-                return { updateDate: 42 };
-            }
-        );
+    it('records the categories the provider removed', async () => {
+        db.getAllXtreamCategories
+            .mockResolvedValueOnce([
+                { id: 11, xtream_id: 4 },
+                { id: 22, xtream_id: 7 },
+            ])
+            .mockResolvedValueOnce([{ id: 11, xtream_id: 4 }]);
         await service.refreshLive(source);
 
         expect(service.wasLiveCategoryRemoved(source._id, 42, 11)).toBe(false);
@@ -185,110 +166,18 @@ describe('Xtream startup refresh', () => {
         await expect(service.refreshLive(source)).rejects.toThrow(
             'parental locks'
         );
-        expect(fetcher.categories).not.toHaveBeenCalled();
-        expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
+        expect(sync).not.toHaveBeenCalled();
     });
 
-    it.each([
-        {
-            category_id: 'invalid',
-            category_name: 'Synthetic category',
-            parent_id: 0,
-        },
-        { category_id: '4', parent_id: 0 },
-    ])(
-        'leaves the cached catalog in place for malformed categories',
-        async (category) => {
-            fetcher.categories.mockResolvedValue([category]);
-            await expect(service.refreshLive(source)).rejects.toThrow(
-                'usable live catalog'
-            );
-            expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
-        }
-    );
-
-    it.each(['4broken', '4.5', '4e0', '0x4', Number.MAX_SAFE_INTEGER + 1])(
-        'keeps the cache when a live category ID is malformed (%s)',
-        async (categoryId) => {
-            fetcher.categories.mockResolvedValue([
-                { ...categories[0], category_id: categoryId },
-            ]);
-            fetcher.content.mockResolvedValue([
-                { ...content[0], category_id: categoryId },
-            ]);
-            await expect(service.refreshLive(source)).rejects.toThrow(
-                'usable live catalog'
-            );
-            expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
-        }
-    );
-
-    it('rejects a malformed channel reference to an otherwise valid category', async () => {
-        fetcher.content.mockResolvedValue([
-            { ...content[0], category_id: '4broken' },
-        ]);
-        await expect(service.refreshLive(source)).rejects.toThrow(
-            'usable live catalog'
-        );
-        expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
-    });
-
-    it('matches a zero category ID across decimal text and numeric input', async () => {
-        fetcher.categories.mockResolvedValue([
-            { ...categories[0], category_id: ' 00 ' },
-        ]);
-        fetcher.content.mockResolvedValue([{ ...content[0], category_id: 0 }]);
-        await expect(service.refreshLive(source)).resolves.toEqual({
-            updateDate: 42,
-        });
-    });
-
-    it('keeps the saved lineup when the provider returns no live channels', async () => {
-        fetcher.content.mockResolvedValue([]);
-        await expect(service.refreshLive(source)).rejects.toThrow(
-            'usable live catalog'
-        );
-        expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
-    });
-
-    it('keeps the cached catalog if a returned live channel has no category in the reply', async () => {
-        fetcher.content.mockResolvedValue([
-            ...content,
-            { ...content[0], category_id: '9', stream_id: 43 },
-        ]);
-
-        await expect(service.refreshLive(source)).rejects.toThrow(
-            'usable live catalog'
-        );
-        expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
-    });
-
-    it.each([undefined, 0, -1, 1.5, '42broken', '4e2', '0x2a', true])(
-        'keeps the saved lineup when a provider returns an invalid stream ID (%s)',
-        async (streamId) => {
-            fetcher.content.mockResolvedValue([
-                ...content,
-                { category_id: '4', stream_id: streamId },
-            ]);
-            await expect(service.refreshLive(source)).rejects.toThrow(
-                'usable live catalog'
-            );
-            expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
-        }
-    );
-
-    it('accepts a decimal stream ID sent as a string', async () => {
-        fetcher.content.mockResolvedValue([{ ...content[0], stream_id: '42' }]);
-        await expect(service.refreshLive(source)).resolves.toEqual({
-            updateDate: 42,
-        });
-    });
-
-    it('keeps the saved lineup when the provider cannot be reached', async () => {
-        fetcher.content.mockRejectedValue(new Error('Provider offline'));
+    it('reports an unreachable provider, unless the source was edited', async () => {
+        sync.mockRejectedValue(new Error('Provider offline'));
         await expect(service.refreshLive(source)).rejects.toThrow(
             'Provider offline'
         );
-        expect(refresh.refreshLiveOnStartup).not.toHaveBeenCalled();
+        commit.readCurrentOrNull
+            .mockResolvedValueOnce(source)
+            .mockResolvedValueOnce({ ...source, username: 'changed' });
+        await expect(service.refreshLive(source)).resolves.toBe(false);
+        expect(replaced).not.toHaveBeenCalled();
     });
 });

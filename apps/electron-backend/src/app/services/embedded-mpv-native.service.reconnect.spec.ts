@@ -294,6 +294,33 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         expect(existsSync(file)).toBe(false);
     });
 
+    it('adds the picture size its Windows script reports', () => {
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+
+        service.createSession(BOUNDS, 'Title', 0.5, {
+            extraOptions: ['network-timeout=10'],
+            autoReconnect: true,
+        });
+
+        const addonOptions = addon.createSession.mock.calls[0][4] as string[];
+        expect(addonOptions).toEqual([
+            expect.stringMatching(/^scripts=.*video-info-.*\.lua$/),
+            'network-timeout=10',
+        ]);
+        const script = addonOptions[0].slice('scripts='.length);
+        const output = script.replace(/\.lua$/, '.txt');
+        writeFileSync(output, '1280x720 50');
+        expect(service.setPaused('session-1', false)).toMatchObject({
+            videoWidth: 1280,
+            videoHeight: 720,
+            stats: { containerFps: 50 },
+        });
+
+        service.disposeSession('session-1');
+        expect(existsSync(script)).toBe(false);
+        expect(existsSync(output)).toBe(false);
+    });
+
     it('sweeps only option directories whose owning process is gone', () => {
         Object.defineProperty(process, 'platform', { value: 'linux' });
         Object.defineProperty(process, 'arch', { value: 'x64' });
