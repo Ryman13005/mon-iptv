@@ -68,6 +68,12 @@ import {
     EMBEDDED_MPV_EXPERIMENT_ENV,
     isEmbeddedMpvFeatureEnabled,
 } from './embedded-mpv-runtime-policy.util';
+import { VodRelay } from './vod-relay';
+import {
+    createVodRelayProgress,
+    readRelayedSnapshot,
+    type VodRelayProgress,
+} from './vod-relay-progress';
 
 export interface NativeEmbeddedMpvSessionSnapshot {
     status: EmbeddedMpvSessionStatus;
@@ -145,6 +151,8 @@ interface EmbeddedMpvRuntimeSession {
     updatedAt: string;
     lastPayloadKey: string;
     lastStatus: EmbeddedMpvSessionStatus | null;
+    /** Null for a playback that does not go through the relay. */
+    relayProgress: VodRelayProgress | null;
     reconnect: EmbeddedMpvReconnectState;
     /** Linux native-view only: the `--include` file carrying the options. */
     optionsFile: string | null;
@@ -200,6 +208,11 @@ export class EmbeddedMpvNativeService {
     private linuxMpvExecutableProbeIsProvisional = false;
     private frameCopyAdapter: EmbeddedMpvFrameCopyAdapter | null = null;
     private sessionOptionsDirectory: string | null = null;
+    /** Lets movies and episodes resume without reading their index again. */
+    private readonly vodRelay = new VodRelay(() =>
+        path.join(app.getPath('userData'), 'embedded-mpv', 'vod-starts')
+    );
+
     /**
      * Reloads a dropped stream (see embedded-mpv-reconnect.ts). `publish`
      * runs from a timer, outside the polling try/catch, so it must swallow
@@ -227,7 +240,7 @@ export class EmbeddedMpvNativeService {
                 // user's file once the reload plays.
                 session.restoreSubtitleAfterReconnect = true;
             }
-            addon.loadPlayback(sessionId, playback);
+            this.openPlayback(addon, sessionId, playback);
             // Sessions run with keep-open=yes, so EOF on a live stream leaves
             // mpv paused at the end of the old file and a plain loadfile
             // inherits that pause: the reload then buffers, reports
@@ -632,6 +645,7 @@ export class EmbeddedMpvNativeService {
         options?: EmbeddedMpvSessionOptions
     ): EmbeddedMpvSession {
         this.assertEmbeddedMpvEnabled();
+        this.vodRelay.start();
         const addon = this.getAddon();
         // The frame-copy adapter ignores the native window handle (frames go
         // through shm to a DOM canvas), so skip resolving it — under native
@@ -675,6 +689,7 @@ export class EmbeddedMpvNativeService {
             updatedAt: startedAt,
             lastPayloadKey: '',
             lastStatus: null,
+            relayProgress: null,
             reconnect: createEmbeddedMpvReconnectState(
                 options?.autoReconnect ?? true
             ),
@@ -729,8 +744,23 @@ export class EmbeddedMpvNativeService {
         // External subtitles are source-scoped: a user-driven load drops them.
         session.externalSubtitlePath = null;
         session.restoreSubtitleAfterReconnect = false;
-        addon.loadPlayback(sessionId, playback);
+        this.openPlayback(addon, sessionId, playback);
         this.refreshSession(sessionId);
+    }
+
+    private openPlayback(
+        addon: NativeEmbeddedMpvAddon,
+        sessionId: string,
+        playback: ResolvedPortalPlayback
+    ): void {
+        const routed = this.vodRelay.route(sessionId, playback);
+        const session = this.sessions.get(sessionId);
+        if (session) {
+            session.relayProgress = this.vodRelay.isRelaying(sessionId)
+                ? createVodRelayProgress(playback.startTime)
+                : null;
+        }
+        addon.loadPlayback(sessionId, routed);
     }
 
     setBounds(sessionId: string, bounds: EmbeddedMpvBounds): void {
@@ -797,6 +827,7 @@ export class EmbeddedMpvNativeService {
         const session = this.sessions.get(sessionId);
         if (session) {
             this.reconnect.onUserSeek(session.reconnect);
+            this.vodRelay.onUserSeek(sessionId);
         }
     }
 
@@ -1150,6 +1181,7 @@ export class EmbeddedMpvNativeService {
             // Native dispose failures must not block registry cleanup or the
             // closed-session broadcast below.
         }
+        this.vodRelay.release(sessionId);
         // Only now: until the engine is gone its script can still write.
         removeVideoInfoProbe(session.videoInfoProbe);
         session.videoInfoProbe = null;
@@ -1183,6 +1215,7 @@ export class EmbeddedMpvNativeService {
     shutdown(): void {
         const sessionIds = [...this.sessions.keys()];
         sessionIds.forEach((sessionId) => this.disposeSession(sessionId));
+        this.vodRelay.stop();
         removeSessionOptionsDirectory(this.sessionOptionsDirectory);
         this.sessionOptionsDirectory = null;
         if (this.pollingTimer) {
@@ -1338,10 +1371,17 @@ export class EmbeddedMpvNativeService {
             return null;
         }
 
-        const snapshot = addon.getSessionSnapshot(sessionId);
-        if (!snapshot) {
+        const reported = addon.getSessionSnapshot(sessionId);
+        if (!reported) {
             return null;
         }
+        const snapshot = session.relayProgress
+            ? readRelayedSnapshot(
+                  session.relayProgress,
+                  reported,
+                  this.vodRelay.isRefused(sessionId)
+              )
+            : reported;
         this.reportRejectedOptions(session, snapshot);
         const videoInfo = readVideoInfo(session.videoInfoProbe);
         const videoWidth = videoInfo?.width ?? snapshot.videoWidth;
@@ -1354,7 +1394,9 @@ export class EmbeddedMpvNativeService {
         const payload: EmbeddedMpvSession = {
             id: session.id,
             title: session.title,
-            streamUrl: snapshot.streamUrl || session.streamUrl,
+            streamUrl:
+                this.vodRelay.originalUrl(sessionId, snapshot.streamUrl) ||
+                session.streamUrl,
             status: snapshot.status,
             positionSeconds: Math.max(0, Math.floor(snapshot.positionSeconds)),
             durationSeconds:

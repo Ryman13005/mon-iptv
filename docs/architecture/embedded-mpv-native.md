@@ -907,6 +907,48 @@ touches the config store — it is constructed at module load, and importing it
 would drag electron-conf into every consumer of the service, its unit tests
 included.
 
+## Movie And Episode Relay
+
+Starting a movie or an episode in the middle takes mpv three reads: the start
+of the file, its index (Matroska cues, MP4 `moov`) near the end, then the
+position itself. FFmpeg does not remember redirects, so behind a panel that
+redirects each read to a stream server that is six waits. `VodRelay`
+(`apps/electron-backend/src/app/services/vod-relay.ts`) sits in between and
+leaves one read: it listens on a random loopback port, and
+`EmbeddedMpvNativeService` hands the engine its address instead of the
+provider's in `loadPlayback` and in automatic reloads.
+
+- Only non-live HTTP(S) playbacks whose path ends in a container extension
+  (`isRelayedPlayback`) go through it. Live, catch-up, playlists and local
+  files keep their own address, and so does everything when `http_proxy` is
+  set or the relay is not listening.
+- The first 4 MB at most, and up to two reads that start in the last 16 MB,
+  are stored under `userData/embedded-mpv/vod-starts/<digest>.part`
+  (`vod-relay-cache.ts`), 300 MB in all, the titles opened longest ago going
+  first. Files are named by a digest, because the address carries the account.
+  A file whose size changed at the provider is forgotten.
+- The address the redirects led to is kept in memory for the current playback
+  only. When it no longer answers with the requested range, the provider is
+  asked again.
+- A new read closes the previous one at the provider first: panels often allow
+  a single connection.
+- Status codes pass through unchanged, so a refused start is still retried as
+  described below. When the provider has not answered after 8 s the
+  relay redirects mpv to itself and keeps waiting, since `network-timeout`
+  would otherwise cover all redirects together.
+- mpv accepts any certificate and Node does not: for a TLS or protocol error
+  the relay redirects mpv to the provider's address and stays out.
+- The stored beginning makes mpv report `playing` before the provider has sent
+  any video. The service publishes `loading` until the position leaves the
+  start (`readRelayedSnapshot`), so the spinner stays.
+- Refused in the middle of a file, mpv looks for its end and reports `ended`
+  there, which would mark the episode as watched and start the next one. After
+  a refusal the relay answers 503 to any other position until the provider
+  relents, the user seeks or the playback is reloaded, and the service
+  publishes an error at the last position played: a failed start or a drop for
+  the reconnect policy.
+- The renderer never sees the local address: snapshots carry the provider's.
+
 ## Network Auto-Reconnect
 
 `EmbeddedMpvReconnectCoordinator`

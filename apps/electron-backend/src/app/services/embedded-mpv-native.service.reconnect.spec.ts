@@ -625,6 +625,45 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         });
     });
 
+    it('retries a relayed movie the provider refuses to resume', async () => {
+        const { VodRelay } = await import('./vod-relay');
+        jest.spyOn(VodRelay.prototype, 'isRelaying').mockReturnValue(true);
+        service.createSession(BOUNDS, 'Title', 0.5, {
+            extraOptions: [],
+            autoReconnect: true,
+        });
+        service.loadPlayback('session-1', VOD);
+        const sent = () =>
+            (mainWindowSendMock.mock.lastCall?.[1] as EmbeddedMpvSession) ?? {};
+
+        // The stored beginning is enough for mpv to report `playing`.
+        positionSeconds = 30;
+        poll('playing');
+        expect(sent().status).toBe('loading');
+
+        // mpv takes the refusal for the end of the file; it is a failed start.
+        const refused = jest
+            .spyOn(VodRelay.prototype, 'isRefused')
+            .mockReturnValue(true);
+        positionSeconds = 3_600;
+        poll('ended');
+        expect(sent()).toMatchObject({
+            status: 'error',
+            positionSeconds: 30,
+            reconnect: { starting: true },
+        });
+
+        refused.mockReturnValue(false);
+        positionSeconds = 30;
+        status = 'playing';
+        jest.advanceTimersByTime(5_000);
+        expect(sent().status).toBe('loading');
+        positionSeconds = 30.4;
+        poll('playing');
+        expect(sent().status).toBe('playing');
+        expect(sent().reconnect).toBeUndefined();
+    });
+
     it('treats EOF in the middle of an episode as a drop, not as its end (#1902)', () => {
         service.createSession(BOUNDS, 'Title', 0.5, {
             extraOptions: [],
